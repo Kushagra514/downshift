@@ -62,6 +62,10 @@ def main() -> None:
             t0 = time.time()
             tok, model, info = train_student(Xtr, y_train, Xva, yva, cfg, soft_targets=soft)
             p = predict_proba(model, tok, Xte)
+            if seed == args.seeds[0]:  # keep one checkpoint per setting for the M4 service
+                out = ROOT / "artifacts" / f"student_{name}_seed{seed}"
+                model.save_pretrained(out)
+                tok.save_pretrained(out)
             np.savez_compressed(PREDS / f"S_{name}_seed{seed}.npz", proba=p.astype(np.float16))
             pred = p.argmax(1)
             correct = (pred == yte).astype(float)
