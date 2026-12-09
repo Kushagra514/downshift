@@ -36,6 +36,24 @@ class StudentConfig:
     log: list = field(default_factory=list)
 
 
+def length_batches(texts: list[str], batch_size: int, gen: torch.Generator, pool: int = 50) -> list[torch.Tensor]:
+    """Shuffled batches of similar-length texts, so padding (and wasted compute) stays small.
+
+    The data is shuffled, cut into pools of `pool` batches, each pool is sorted by word count and
+    split into batches, and the batch order is shuffled again. Every example appears once per epoch.
+    """
+    perm = torch.randperm(len(texts), generator=gen)
+    lengths = torch.tensor([len(t.split()) for t in texts])
+    batches = []
+    step = batch_size * pool
+    for i in range(0, len(perm), step):
+        chunk = perm[i : i + step]
+        chunk = chunk[torch.argsort(lengths[chunk], stable=True)]
+        batches += list(chunk.split(batch_size))
+    order = torch.randperm(len(batches), generator=gen)
+    return [batches[j] for j in order]
+
+
 def set_seed(seed: int) -> None:
     random.seed(seed)
     np.random.seed(seed)
