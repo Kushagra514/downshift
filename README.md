@@ -1,0 +1,110 @@
+<div align="center">
+
+# Downshift
+
+**A small model answers most queries. A calibrated test decides when to hand the rest to a large one.**
+
+[![Python](https://img.shields.io/badge/python-3.11%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](pyproject.toml)
+[![PyTorch](https://img.shields.io/badge/PyTorch-distillation-EE4C2C?style=for-the-badge&logo=pytorch&logoColor=white)](src/downshift)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue?style=for-the-badge)](LICENSE)
+
+**[Status](#-status) · [The idea](#-the-idea) · [Scope](#-scope-agreed-2026-12-10) · [Milestones](#-milestones) · [Results](#-results-so-far) · [Reproduce](#-reproduce)**
+
+</div>
+
+> [!NOTE]
+> Work in progress. This README is the project plan; every number below was produced by code in this
+> repo, and anything not yet run says so.
+
+## 🚦 Status
+| Milestone | State |
+|---|---|
+| M1 Data and baselines | done: see [Results](#-results-so-far) |
+| M2 Teacher fine-tune and distillation | not started |
+| M3 Conformal cascade | not started |
+| M4 Serving and evaluation | not started |
+| M5 Write-up with final numbers | not started |
+
+## 💡 The idea
+Serving a large model on every request is expensive, but most requests are easy. A **cascade** lets a
+cheap *student* answer first and **escalates** to the expensive *teacher* only when the student might be
+wrong. The hard part is the escalation rule. A raw confidence cutoff ("escalate if softmax < 0.9") has
+no guarantee: neural networks are often over-confident, so the error rate on the queries the student
+keeps can be far above what you intended.
+
+Downshift chooses the cutoff with **distribution-free risk control** on a held-out calibration set, so
+the guarantee holds whatever the model is, provided calibration and test queries are exchangeable:
+
+- **Conformal Risk Control** (Angelopoulos et al., 2022): the *expected* error the student adds is at most ε.
+- **Learn-then-Test** (Angelopoulos et al., 2021): that error is at most ε *with probability at least 1 − δ*
+  over the draw of the calibration set. It is stricter and escalates more.
+
+Then it measures what the guarantee costs: how many queries still go to the teacher, and how much
+compute that saves.
+
+## 📐 Scope (agreed 2026-12-10)
+| Piece | Choice | Why |
+|---|---|---|
+| Task | Intent classification, **Banking77** ([PolyAI/banking77](https://huggingface.co/datasets/PolyAI/banking77), CC-BY-4.0) | 77 fine-grained banking intents, 10,003 train / 3,080 test. Realistic customer-support routing, small enough for a laptop |
+| Teacher | **Qwen2.5-0.5B** with LoRA and a classification head (Qwen2.5-1.5B if the GPU is available) | A real decoder LLM, fine-tuned once; its predictions are cached, so the cascade's cost is measured rather than paid repeatedly |
+| Student | **MiniLM-L6** (22M parameters, `sentence-transformers/all-MiniLM-L6-v2`), distilled from the teacher's soft labels | About 20x fewer parameters than the 0.5B teacher; runs in milliseconds on a CPU |
+| Cheapest tier | TF-IDF + logistic regression | The no-neural-network floor any cascade must beat |
+| Escalation rule | Escalate if the student's confidence score s(x) < λ; λ chosen by CRC or LTT | λ is the only free parameter, and both methods give a finite-sample guarantee for it |
+| Error definition | Primary: student wrong on a query it keeps, measured against gold labels. Secondary: student disagrees with the teacher, which needs no gold labels and so is what a live system could recalibrate on | The two answer different questions; both are reported |
+| Comparison | Naive cutoff (softmax ≥ 0.9), always-student, always-teacher, oracle router | Shows what the guarantee buys and what it costs |
+
+**Headline metrics.**
+1. **Cost vs accuracy curve.** Cost is measured CPU latency per query and FLOPs, with the teacher = 1.0.
+2. **Empirical error vs target.** Over 100 random calibration/test re-splits of the test set: the mean
+   realised error, and how often it exceeds the target ε. CRC should exceed it about as often as chance
+   allows, LTT at most δ of the time, and the naive cutoff has no such bound.
+3. **Escalation rate.** The fraction of queries sent to the teacher at each ε.
+
+**Evaluation protocol.**
+- The official train set is split once into train (9,000) and validation (~1,000), stratified with seed 0.
+  Validation picks hyperparameters.
+- Six test sentences also appear verbatim in train; those train rows are dropped, so nothing in test
+  was seen in training.
+- The 3,080 test queries are used only for final numbers. In M3 they are re-split 100 times into
+  calibration and evaluation halves; conformal guarantees are statements about that random split.
+- Trained neural models are run with **5 seeds** (mean ± sd). Intervals on single numbers and on
+  differences are 95% bootstrap intervals over test queries (paired where two models are compared).
+
+**Known limitations, stated up front.**
+- Banking77 has some label noise (published audits find mislabeled and ambiguous examples), which puts a
+  ceiling on every model and makes "teacher error" partly label error.
+- One dataset, one language, short queries. A cascade on long-form generation would need a different
+  error definition.
+- Guarantees are marginal (averaged over queries), not per-intent: a rare intent can do worse than ε.
+- Exchangeability is assumed. Under drift the guarantee lapses; M4 checks how fast.
+- Compute is a laptop: an RTX 3050 6 GB when its driver works, otherwise 12 CPU threads.
+
+## 🗺️ Milestones
+1. **M1 Data and baselines.** Loader with checksums, fixed splits, majority / TF-IDF+LR / frozen MiniLM
+   embeddings + LR / fine-tuned MiniLM on gold labels; accuracy, macro-F1, NLL, ECE, risk-coverage
+   curves and CPU latency.
+2. **M2 Teacher and distillation.** LoRA fine-tune of Qwen2.5 as the teacher; distil into MiniLM with
+   temperature-scaled KL plus gold cross-entropy; compare against the gold-only student from M1.
+3. **M3 Conformal cascade.** CRC and LTT thresholds, the naive cutoff and an oracle router; coverage and
+   error over 100 re-splits; cost-accuracy frontier.
+4. **M4 Serving and evaluation.** A FastAPI service running the cascade with real latency numbers;
+   a drift experiment showing what happens to the guarantee when the query mix shifts.
+5. **M5 Write-up.** Final README with every number and its caveat.
+
+## 📊 Results so far
+_M1 results are filled in from [`reports/m1_baselines.md`](reports/m1_baselines.md)._
+
+## 🔁 Reproduce
+```bash
+uv venv .venv && uv pip install -e ".[dev]"
+python scripts/fetch_data.py          # ~390 KB from HuggingFace, checksum-verified
+python scripts/run_baselines.py       # M1: writes reports/m1_baselines.{json,md}
+pytest
+```
+
+## 📚 References
+- Casanueva et al. (2020). *Efficient Intent Detection with Dual Sentence Encoders.* (Banking77)
+- Hinton, Vinyals, Dean (2015). *Distilling the Knowledge in a Neural Network.*
+- Angelopoulos, Bates, Candès, Jordan, Lei (2021). *Learn then Test: Calibrating Predictive Algorithms to Achieve Risk Control.*
+- Angelopoulos, Bates, Fisch, Lei, Schuster (2022). *Conformal Risk Control.*
+- Geifman, El-Yaniv (2017). *Selective Classification for Deep Neural Networks.*
