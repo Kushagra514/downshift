@@ -9,6 +9,7 @@ only to *time* it.
 from __future__ import annotations
 
 import time
+from pathlib import Path
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -33,6 +34,7 @@ class TeacherConfig:
     lora_r: int = 16
     lora_alpha: int = 32
     lora_dropout: float = 0.05
+    grad_checkpointing: bool = True  # trades ~30% speed for far less activation memory (laptop has ~5 GB free)
     warmup_frac: float = 0.06
     seed: int = 0
     max_steps: int | None = None  # for smoke tests
@@ -50,6 +52,9 @@ def load_teacher(cfg: TeacherConfig, device: str = "cpu"):
         cfg.model_id, num_labels=NUM_LABELS, dtype=torch.float32
     )
     model.config.pad_token_id = tok.pad_token_id
+    if cfg.grad_checkpointing:
+        model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
+        model.config.use_cache = False
     lora = LoraConfig(
         r=cfg.lora_r, lora_alpha=cfg.lora_alpha, lora_dropout=cfg.lora_dropout,
         target_modules=LORA_TARGETS, modules_to_save=["score"], task_type="SEQ_CLS",
@@ -75,8 +80,13 @@ def train_teacher(
     val_y: np.ndarray,
     cfg: TeacherConfig,
     device: str = "cpu",
+    ckpt_dir=None,
 ):
-    """AdamW on the LoRA + head parameters, linear warmup/decay. Keeps the best epoch on validation."""
+    """AdamW on the LoRA + head parameters, linear warmup/decay. Keeps the best epoch on validation.
+
+    With ckpt_dir, the trainable weights, optimiser, scheduler and RNG state are saved after every
+    epoch, and training resumes from the last finished epoch if a checkpoint is there.
+    """
     set_seed(cfg.seed)
     tok, model = load_teacher(cfg, device)
     params = [p for p in model.parameters() if p.requires_grad]
@@ -91,8 +101,18 @@ def train_teacher(
     y_t = torch.as_tensor(train_y, dtype=torch.long)
     gen = torch.Generator().manual_seed(cfg.seed)
 
-    step, best_acc, best_state, best_epoch = 0, -1.0, None, -1
-    for epoch in range(cfg.epochs):
+    step, best_acc, best_state, best_epoch, start_epoch = 0, -1.0, None, -1, 0
+    ckpt = None if ckpt_dir is None else Path(ckpt_dir) / "train_state.pt"
+    if ckpt is not None and ckpt.exists():
+        st = torch.load(ckpt, weights_only=False)
+        model.load_state_dict(st["trainable"], strict=False)
+        opt.load_state_dict(st["opt"])
+        sched.load_state_dict(st["sched"])
+        gen.set_state(st["gen"])
+        step, best_acc, best_state, best_epoch, start_epoch = st["step"], st["best_acc"], st["best_state"], st["best_epoch"], st["epoch"] + 1
+        cfg.log[:] = st["log"]
+        print(f"resumed after epoch {st['epoch']} (step {step})", flush=True)
+    for epoch in range(start_epoch, cfg.epochs):
         model.train()
         t0 = time.time()
         total, seen = 0.0, 0
@@ -117,6 +137,13 @@ def train_teacher(
         if val_acc > best_acc:
             best_acc, best_epoch = val_acc, epoch
             best_state = {k: v.detach().clone() for k, v in model.state_dict().items() if "lora_" in k or "score" in k}
+        if ckpt is not None:
+            ckpt.parent.mkdir(parents=True, exist_ok=True)
+            trainable = {k: v.detach().clone() for k, v in model.state_dict().items() if "lora_" in k or "score" in k}
+            torch.save({"trainable": trainable, "opt": opt.state_dict(), "sched": sched.state_dict(), "gen": gen.get_state(),
+                        "step": step, "best_acc": best_acc, "best_state": best_state, "best_epoch": best_epoch,
+                        "epoch": epoch, "log": cfg.log}, ckpt.with_suffix(".tmp"))
+            ckpt.with_suffix(".tmp").replace(ckpt)
         if step >= steps:
             break
     model.load_state_dict(best_state, strict=False)

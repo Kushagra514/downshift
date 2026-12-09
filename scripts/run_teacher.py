@@ -45,7 +45,11 @@ def main() -> None:
     for seed in args.seeds:
         cfg = TeacherConfig(model_id=args.model_id, epochs=args.epochs, seed=seed)
         t0 = time.time()
-        tok, model, info = train_teacher(*X["train"], *X["val"], cfg, device=device)
+        if (PREDS / f"teacher_seed{seed}_test.npz").exists() and f"seed{seed}" in report["runs"]:
+            print(f"seed {seed} already done", flush=True)
+            continue
+        tok, model, info = train_teacher(*X["train"], *X["val"], cfg, device=device,
+                                         ckpt_dir=ROOT / "artifacts" / f"teacher_seed{seed}_ckpt")
         train_s = time.time() - t0
         model.save_pretrained(ROOT / "artifacts" / f"teacher_seed{seed}")
 

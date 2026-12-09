@@ -2,7 +2,7 @@
 # The whole experiment, resumable: every step skips work whose outputs already exist, so after a
 # reboot or crash just start this again. Each finished stage's reports are committed and pushed.
 #
-#   systemd-run --user --unit=downshift-pipeline -E MALLOC_ARENA_MAX=2 -p MemoryMax=9G -p MemorySwapMax=0 \
+#   systemd-run --user --unit=downshift-pipeline -E MALLOC_ARENA_MAX=2 -p MemoryHigh=5G -p MemoryMax=6G -p MemorySwapMax=0 \
 #     --working-directory="$PWD" scripts/pipeline.sh
 set -u
 cd "$(dirname "$0")/.."
