@@ -121,3 +121,17 @@ def train_teacher(
             break
     model.load_state_dict(best_state, strict=False)
     return tok, model, {"best_epoch": best_epoch, "best_val_acc": best_acc, "steps": step}
+
+
+def load_trained_teacher(adapter_dir, model_id: str = TEACHER_ID, device: str = "cpu"):
+    """Base model + a saved LoRA adapter (with its trained classification head), for inference."""
+    from peft import PeftModel
+
+    tok = AutoTokenizer.from_pretrained(model_id)
+    if tok.pad_token is None:
+        tok.pad_token = tok.eos_token
+    tok.padding_side = "right"
+    base = AutoModelForSequenceClassification.from_pretrained(model_id, num_labels=NUM_LABELS, dtype=torch.float32)
+    base.config.pad_token_id = tok.pad_token_id
+    model = PeftModel.from_pretrained(base, str(adapter_dir)).to(device).eval()
+    return tok, model
