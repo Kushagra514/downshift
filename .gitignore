@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+# Raw data and model weights are fetched, never committed
+data/raw/
+artifacts/
+*.safetensors
+*.pt
