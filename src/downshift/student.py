@@ -1,0 +1,116 @@
+"""Fine-tune MiniLM-L6 as a classifier.
+
+M1 trains it on gold labels only. M2 reuses `train_student` with teacher soft labels
+(`soft_targets`, `kd_weight`, `temperature`) to distil the teacher; with kd_weight=0 the loss is
+plain cross-entropy, so the M1 model is exactly the "no distillation" ablation.
+"""
+
+from __future__ import annotations
+
+import copy
+import random
+import time
+from dataclasses import dataclass, field
+
+import numpy as np
+import torch
+import torch.nn.functional as F
+from transformers import AutoModelForSequenceClassification, AutoTokenizer
+
+from downshift.labels import NUM_LABELS
+
+STUDENT_ID = "sentence-transformers/all-MiniLM-L6-v2"
+MAX_LEN = 64
+
+
+@dataclass
+class StudentConfig:
+    epochs: int = 8
+    lr: float = 1e-4
+    batch_size: int = 32
+    weight_decay: float = 0.01
+    warmup_frac: float = 0.06
+    kd_weight: float = 0.0  # 0 = gold cross-entropy only
+    temperature: float = 2.0
+    seed: int = 0
+    log: list = field(default_factory=list)
+
+
+def set_seed(seed: int) -> None:
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+
+
+def load_student(num_labels: int = NUM_LABELS):
+    tok = AutoTokenizer.from_pretrained(STUDENT_ID)
+    model = AutoModelForSequenceClassification.from_pretrained(STUDENT_ID, num_labels=num_labels)
+    return tok, model
+
+
+@torch.no_grad()
+def predict_proba(model, tok, texts: list[str], batch_size: int = 128) -> np.ndarray:
+    model.eval()
+    out = []
+    for i in range(0, len(texts), batch_size):
+        enc = tok(texts[i : i + batch_size], padding=True, truncation=True, max_length=MAX_LEN, return_tensors="pt")
+        out.append(torch.softmax(model(**enc).logits.float(), dim=-1).numpy())
+    return np.concatenate(out)
+
+
+def train_student(
+    train_texts: list[str],
+    train_y: np.ndarray,
+    val_texts: list[str],
+    val_y: np.ndarray,
+    cfg: StudentConfig,
+    soft_targets: np.ndarray | None = None,
+):
+    """Train with AdamW + linear warmup/decay; keep the epoch with the best validation accuracy."""
+    set_seed(cfg.seed)
+    tok, model = load_student()
+    n = len(train_texts)
+    steps = cfg.epochs * ((n + cfg.batch_size - 1) // cfg.batch_size)
+    opt = torch.optim.AdamW(model.parameters(), lr=cfg.lr, weight_decay=cfg.weight_decay)
+    warm = max(1, int(cfg.warmup_frac * steps))
+    sched = torch.optim.lr_scheduler.LambdaLR(
+        opt, lambda s: min((s + 1) / warm, max(0.0, (steps - s) / max(1, steps - warm)))
+    )
+    y_t = torch.as_tensor(train_y, dtype=torch.long)
+    soft_t = None if soft_targets is None else torch.as_tensor(soft_targets, dtype=torch.float32)
+    gen = torch.Generator().manual_seed(cfg.seed)
+
+    best_acc, best_state, best_epoch = -1.0, None, -1
+    for epoch in range(cfg.epochs):
+        model.train()
+        t0 = time.time()
+        perm = torch.randperm(n, generator=gen)
+        total = 0.0
+        for i in range(0, n, cfg.batch_size):
+            idx = perm[i : i + cfg.batch_size]
+            enc = tok([train_texts[j] for j in idx], padding=True, truncation=True, max_length=MAX_LEN, return_tensors="pt")
+            logits = model(**enc).logits
+            loss = F.cross_entropy(logits, y_t[idx])
+            if cfg.kd_weight > 0:
+                t = cfg.temperature
+                kd = F.kl_div(
+                    F.log_softmax(logits / t, dim=-1), _soften(soft_t[idx], t), reduction="batchmean"
+                ) * (t * t)
+                loss = (1 - cfg.kd_weight) * loss + cfg.kd_weight * kd
+            opt.zero_grad()
+            loss.backward()
+            torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+            opt.step()
+            sched.step()
+            total += loss.item() * len(idx)
+        val_acc = float((predict_proba(model, tok, val_texts).argmax(1) == val_y).mean())
+        cfg.log.append({"epoch": epoch, "train_loss": total / n, "val_acc": val_acc, "sec": time.time() - t0})
+        if val_acc > best_acc:
+            best_acc, best_state, best_epoch = val_acc, copy.deepcopy(model.state_dict()), epoch
+    model.load_state_dict(best_state)
+    return tok, model, {"best_epoch": best_epoch, "best_val_acc": best_acc}
+
+
+def _soften(proba: torch.Tensor, t: float) -> torch.Tensor:
+    """Re-temper teacher probabilities: softmax(log p / t)."""
+    return torch.softmax(torch.log(proba.clamp_min(1e-12)) / t, dim=-1)
