@@ -61,7 +61,7 @@ compute that saves.
 3. **Escalation rate.** The fraction of queries sent to the teacher at each ε.
 
 **Evaluation protocol.**
-- The official train set is split once into train (9,000) and validation (~1,000), stratified with seed 0.
+- The official train set is split once into train (8,997) and validation (1,000), stratified with seed 0.
   Validation picks hyperparameters.
 - Six test sentences also appear verbatim in train; those train rows are dropped, so nothing in test
   was seen in training.
