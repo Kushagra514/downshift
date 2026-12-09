@@ -49,14 +49,18 @@ def main() -> None:
     if "B3_minilm_ft" in r["models"]:
         lines += ["", "B3 per seed (test accuracy, best epoch by validation):", ""]
         for run in r["models"]["B3_minilm_ft"]["runs"]:
-            lines.append(f"- seed {run['seed']}: {run['test']['accuracy']:.4f}, best epoch {run['best_epoch']}, "
-                         f"val {run['best_val_acc']:.4f}, {run['train_sec'] / 60:.0f} min on CPU")
+            if run.get("recovered_from_predictions"):
+                lines.append(f"- seed {run['seed']}: {run['test']['accuracy']:.4f}, {run['train_sec'] / 60:.0f} min on CPU "
+                             "(training log lost to a reboot; metrics recomputed from the saved test predictions)")
+            else:
+                lines.append(f"- seed {run['seed']}: {run['test']['accuracy']:.4f}, best epoch {run['best_epoch']}, "
+                             f"val {run['best_val_acc']:.4f}, {run['train_sec'] / 60:.0f} min on CPU")
     lines += [
         "",
         "**How to read this.** *Coverage at x% error* is the largest share of test queries a model could keep, "
         "most confident first, while its error on the kept ones stays at or below x%. It is measured on the "
         "test set itself, so it is an optimistic ranking score, not a guarantee; choosing the cut-off on held-out "
-        "data with a guarantee is milestone 3. ECE uses 15 equal-width bins. Latency is batch size 1 on one CPU "
+        "data with a guarantee is milestone 3. Training times vary with what else the laptop was running. ECE uses 15 equal-width bins. Latency is batch size 1 on one CPU "
         f"thread ({r['env']['cpu']}, torch {r['env']['torch']}, GPU used: {r['env']['gpu']}).",
     ]
     (ROOT / "reports" / "m1_baselines.md").write_text("\n".join(lines) + "\n")
