@@ -136,10 +136,12 @@ Full tables: [`reports/m2_distillation.md`](reports/m2_distillation.md).
 | Teacher (LoRA r = 16, 3 epochs, GPU) | Test accuracy (95% CI) | ECE | Test / train NLL | GFLOPs per query | Latency, GPU / 1 CPU thread |
 |---|---|---:|---|---:|---|
 | Qwen2.5-0.5B | 92.2% (91.3–93.2) | 0.053 | 0.42 / 0.012 | 9.2 | 23 ms / 181 ms (fp32) |
-| Qwen2.5-1.5B (used from here on) | **93.6%** (92.7–94.5) | 0.042 | 0.36 / 0.007 | 33.5 | 33 ms / 1,429 ms (bf16)* |
+| Qwen2.5-1.5B, seed 0 (used from here on) | **93.6%** (92.7–94.5) | 0.042 | 0.36 / 0.007 | 33.5 | 33 ms / 1,429 ms (bf16)* |
 
 The 0.5B teacher was no better than the 22M-parameter student, so it was replaced by the 1.5B model,
 which is +1.4 points above the student. That margin is what a cascade can recover.
+**Seed spread:** two more 1.5B training seeds score 93.60% and 93.96%, so the teacher is **93.73% ± 0.20** over
+3 seeds (the gold-only student: 92.13% ± 0.52 over 5). Seed 0, used everywhere below, is a typical run (93.64%), not a lucky one.
 \*bf16 is slow on this CPU (no AMX), and fp32 does not fit in the free RAM, so the 1.5B CPU latency
 overstates its cost. M3 reports FLOPs alongside it.
 
@@ -328,7 +330,7 @@ answers are already paid for.
   test distillation fairly.
 - **A better confidence score.** Margin beat max-softmax slightly, and a simple learned router did not (M3b). The oracle
   router reaches 95.9% with 8% escalation, so there is headroom, for example a router trained on held-out validation predictions.
-- **Teacher seeds:** the teacher ran once (one seed); student results are 5 seeds each.
+- **Cascades over teacher seeds:** the teacher now has 3 seeds (93.73% ± 0.20), but M3–M4 use seed 0 only.
 - **Per-intent guarantees without escalating half the traffic:** topic groups (M3c) fix group-level but not intent-level
   error, and bins learned from validation error (M3d) barely help; this needs more labelled data per intent.
 
