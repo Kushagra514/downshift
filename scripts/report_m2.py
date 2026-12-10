@@ -17,7 +17,7 @@ P = ROOT / "results" / "preds"
 
 
 def seed_mean_correct(prefix: str, y: np.ndarray) -> np.ndarray:
-    files = sorted(P.glob(f"{prefix}*.npz"))
+    files = sorted(f for f in P.glob(f"{prefix}*.npz") if f.stem.removeprefix(prefix).isdigit())
     return np.mean([np.load(f)["proba"].astype(np.float32).argmax(1) == y for f in files], axis=0)
 
 

@@ -66,7 +66,7 @@ def load(name: str) -> np.ndarray:
 def students(prefixes: dict[str, str]) -> dict[str, list[str]]:
     out = {}
     for label, prefix in prefixes.items():
-        files = sorted(p.stem for p in PREDS.glob(f"{prefix}*.npz"))
+        files = sorted(p.stem for p in PREDS.glob(f"{prefix}*.npz") if p.stem.removeprefix(prefix).isdigit())
         if files:
             out[label] = files
     return out
