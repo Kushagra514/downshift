@@ -28,6 +28,7 @@
 | M2 Teacher fine-tune and distillation | done: the 1.5B teacher is +1.4 points over the student; in-sample distillation **lowered** accuracy (see below) |
 | M2b Distillation from a cross-fitted teacher | done: did not fix it (see below) |
 | M3 Conformal cascade | done: matches the teacher's accuracy with 11–19% of queries escalated; CRC met every target up to simulation noise (see below) |
+| M3b Confidence scores and per-intent risk | done: margin slightly beats max-softmax; 36/77 intents exceed a 5% target that holds on average |
 | M4 Serving and evaluation | done: FastAPI service benchmarked; drift breaks the guarantee, recalibration restores it |
 | M5 Write-up with final numbers | done (this README); open items listed under [What's next](#-whats-next) |
 
@@ -220,6 +221,31 @@ wrong" (gold labels).
 <p align="center"><img src="docs/m3_risk_vs_target.svg" alt="Mean realised error vs target for CRC, LTT and plug-in" width="95%"></p>
 <p align="center"><img src="docs/m3_cost_accuracy.svg" alt="Cost vs accuracy as the escalation threshold sweeps" width="70%"></p>
 
+### M3b which confidence score, and how uneven is the guarantee?
+Full tables: [`reports/m3b_scores.md`](reports/m3b_scores.md) (CRC, gold-label loss, 100 re-splits, MiniLM pooled over 5 seeds).
+
+| Score driving the cascade | AURC (lower = ranks errors better) | Escalated at ε = 2%, MiniLM | Escalated at ε = 2%, TF-IDF |
+|---|---:|---:|---:|
+| max softmax (M3) | 0.0140 | 18.8% | 20.3% |
+| **margin** (top-1 − top-2) | **0.0137** | **17.9%** | **18.4%** |
+| negative entropy | 0.0152 | 20.1% | 25.7% |
+| learned router (logistic regression) | 0.0161 | 19.9% | 19.3% |
+
+All four meet the target, so the score only changes the cost. **Margin is a small, free improvement**:
+about 1–2 points less escalation at the same error. The learned router did *not* win. It has to spend half
+of each calibration split on fitting, which leaves CRC fewer points, and its error ranking came out worse.
+
+**The guarantee is an average over intents, and the average hides a lot.** At ε = 5% (gold MiniLM, max softmax):
+
+| Calibration | Escalated | Predicted intents with error > 5% | Worst intent |
+|---|---:|---:|---|
+| one threshold for all queries (marginal CRC) | 5.0% | **36 of 77** | `declined_card_payment`: 15.0% |
+| one threshold per predicted intent ("Mondrian" CRC) | **52.3%** | 0 of 77 | 3.2% |
+
+Per-intent guarantees are affordable only with far more calibration data: with ~20 calibration queries per
+intent, CRC's correction term alone is about 5%, so it escalates half of all traffic. A realistic middle
+ground is to group similar intents, or to set a stricter ε for the intents where a mistake is costly.
+
 ### M4 serving and drift
 **Service** ([`reports/m4_service.md`](reports/m4_service.md)): `uvicorn downshift.service:app`, with the
 gold-trained student, the 1.5B teacher loaded lazily on first escalation, and the threshold from CRC at ε = 3%
@@ -251,10 +277,10 @@ answers are already paid for.
 ## 🧭 What's next
 - **A real transfer set for distillation:** unlabelled banking queries, e.g. paraphrases or CLINC150's
   banking domain, labelled by the teacher. This is the setting where KD is expected to help, and it was not tested here.
-- **A better confidence score than max-softmax** (margin, an energy score, or a small learned router).
-  The oracle router reaches 95.9% with 8% escalation, so there is headroom.
+- **A better confidence score.** Margin beat max-softmax slightly, and a simple learned router did not (M3b). The oracle
+  router reaches 95.9% with 8% escalation, so there is headroom, for example a router trained on held-out validation predictions.
 - **Teacher seeds:** the teacher ran once (one seed); student results are 5 seeds each.
-- **Per-intent (conditional) guarantees:** the current guarantee is marginal, so rare intents can do worse than ε.
+- **Per-intent guarantees without escalating half the traffic** (M3b): group intents, or collect more calibration data.
 
 ## 🧾 Decision log
 | When | Decision | Why |
