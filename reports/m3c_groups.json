@@ -1,0 +1,227 @@
+{
+  "groups": {
+    "top_up": [
+      "automatic_top_up",
+      "pending_top_up",
+      "top_up_by_bank_transfer_charge",
+      "top_up_by_card_charge",
+      "top_up_by_cash_or_cheque",
+      "top_up_failed",
+      "top_up_limits",
+      "top_up_reverted",
+      "topping_up_by_card",
+      "verify_top_up"
+    ],
+    "transfer": [
+      "balance_not_updated_after_bank_transfer",
+      "beneficiary_not_allowed",
+      "cancel_transfer",
+      "declined_transfer",
+      "failed_transfer",
+      "pending_transfer",
+      "receiving_money",
+      "transfer_fee_charged",
+      "transfer_into_account",
+      "transfer_not_received_by_recipient",
+      "transfer_timing"
+    ],
+    "cash": [
+      "balance_not_updated_after_cheque_or_cash_deposit",
+      "cash_withdrawal_charge",
+      "cash_withdrawal_not_recognised",
+      "declined_cash_withdrawal",
+      "pending_cash_withdrawal",
+      "wrong_amount_of_cash_received",
+      "wrong_exchange_rate_for_cash_withdrawal"
+    ],
+    "exchange": [
+      "card_payment_wrong_exchange_rate",
+      "exchange_charge",
+      "exchange_rate",
+      "exchange_via_app",
+      "fiat_currency_support"
+    ],
+    "card": [
+      "activate_my_card",
+      "apple_pay_or_google_pay",
+      "atm_support",
+      "card_about_to_expire",
+      "card_acceptance",
+      "card_arrival",
+      "card_delivery_estimate",
+      "card_linking",
+      "card_not_working",
+      "card_payment_fee_charged",
+      "card_payment_not_recognised",
+      "card_swallowed",
+      "change_pin",
+      "compromised_card",
+      "contactless_not_working",
+      "declined_card_payment",
+      "disposable_card_limits",
+      "get_disposable_virtual_card",
+      "get_physical_card",
+      "getting_spare_card",
+      "getting_virtual_card",
+      "lost_or_stolen_card",
+      "order_physical_card",
+      "pending_card_payment",
+      "pin_blocked",
+      "reverted_card_payment?",
+      "supported_cards_and_currencies",
+      "virtual_card_not_working",
+      "visa_or_mastercard"
+    ],
+    "identity": [
+      "age_limit",
+      "country_support",
+      "edit_personal_details",
+      "lost_or_stolen_phone",
+      "passcode_forgotten",
+      "terminate_account",
+      "unable_to_verify_identity",
+      "verify_my_identity",
+      "verify_source_of_funds",
+      "why_verify_identity"
+    ],
+    "payment": [
+      "direct_debit_payment_not_recognised",
+      "extra_charge_on_statement",
+      "Refund_not_showing_up",
+      "request_refund",
+      "transaction_charged_twice"
+    ]
+  },
+  "results": {
+    "0.05": {
+      "marginal": {
+        "escalation": 0.04964935064935065,
+        "risk": 0.05001428571428572,
+        "accuracy": 0.933107792207792,
+        "intents_over_eps": 36,
+        "worst_intent_risk": 0.15064073015580345,
+        "groups_over_eps": 3,
+        "worst_group": [
+          "transfer",
+          0.07593529950129813
+        ],
+        "group_risk": {
+          "top_up": 0.04302066450567261,
+          "transfer": 0.07593529950129813,
+          "cash": 0.03848117059891107,
+          "exchange": 0.06624300079437351,
+          "card": 0.05129880626068295,
+          "identity": 0.031186932705021524,
+          "payment": 0.03839706549391603
+        }
+      },
+      "group": {
+        "escalation": 0.06511428571428571,
+        "risk": 0.04472337662337662,
+        "accuracy": 0.933757142857143,
+        "intents_over_eps": 35,
+        "worst_intent_risk": 0.14391075873513415,
+        "groups_over_eps": 0,
+        "worst_group": [
+          "card",
+          0.04923873754587006
+        ],
+        "group_risk": {
+          "top_up": 0.044894651539708265,
+          "transfer": 0.04605054259511758,
+          "cash": 0.040763951905626136,
+          "exchange": 0.04084242342045609,
+          "card": 0.04923873754587006,
+          "identity": 0.038663047908775484,
+          "payment": 0.0371743546255941
+        }
+      },
+      "intent": {
+        "escalation": 0.526961038961039,
+        "risk": 0.011531168831168833,
+        "accuracy": 0.9380662337662338,
+        "intents_over_eps": 0,
+        "worst_intent_risk": 0.02954502548612422,
+        "groups_over_eps": 0,
+        "worst_group": [
+          "exchange",
+          0.018386840524674018
+        ],
+        "group_risk": {
+          "top_up": 0.011892220421393842,
+          "transfer": 0.012663665738994004,
+          "cash": 0.009485594373865699,
+          "exchange": 0.018386840524674018,
+          "card": 0.012346655569579767,
+          "identity": 0.006521717518168352,
+          "payment": 0.009564754373163469
+        }
+      }
+    },
+    "0.03": {
+      "marginal": {
+        "escalation": 0.11265454545454545,
+        "risk": 0.029467532467532465,
+        "accuracy": 0.9382220779220779,
+        "intents_over_eps": 35,
+        "worst_intent_risk": 0.11870871708996186,
+        "groups_over_eps": 3,
+        "worst_group": [
+          "transfer",
+          0.04137377358314429
+        ],
+        "group_risk": {
+          "top_up": 0.023391280604350598,
+          "transfer": 0.04137377358314429,
+          "cash": 0.022479399792934236,
+          "exchange": 0.04081394670864673,
+          "card": 0.03311647876809176,
+          "identity": 0.014277340062991186,
+          "payment": 0.023602949875773948
+        }
+      },
+      "group": {
+        "escalation": 0.14463506493506495,
+        "risk": 0.02652857142857143,
+        "accuracy": 0.9378636363636362,
+        "intents_over_eps": 31,
+        "worst_intent_risk": 0.10042655786350148,
+        "groups_over_eps": 0,
+        "worst_group": [
+          "card",
+          0.028864248583450016
+        ],
+        "group_risk": {
+          "top_up": 0.0254846636934559,
+          "transfer": 0.026978837016084615,
+          "cash": 0.023628189309166207,
+          "exchange": 0.025071424406740133,
+          "card": 0.028864248583450016,
+          "identity": 0.025077248656221126,
+          "payment": 0.02261702882833143
+        }
+      },
+      "intent": {
+        "escalation": 0.9998779220779221,
+        "risk": 2.597402597402597e-06,
+        "accuracy": 0.9366064935064934,
+        "intents_over_eps": 0,
+        "worst_intent_risk": 9.744689144416293e-05,
+        "groups_over_eps": 0,
+        "worst_group": [
+          "cash",
+          1.4182586620147783e-05
+        ],
+        "group_risk": {
+          "top_up": 0.0,
+          "transfer": 0.0,
+          "cash": 1.4182586620147783e-05,
+          "exchange": 0.0,
+          "card": 0.0,
+          "identity": 9.93551848503214e-06,
+          "payment": 0.0
+        }
+      }
+    }
+  }
+}

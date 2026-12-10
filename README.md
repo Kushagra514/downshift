@@ -31,6 +31,7 @@
 | M2c Distillation on an unlabelled transfer set | queued behind the GPU: 4,645 CLINC150 banking queries labelled by the teacher |
 | M3 Conformal cascade | done: matches the teacher's accuracy with 11–19% of queries escalated; CRC met every target up to simulation noise (see below) |
 | M3b Confidence scores and per-intent risk | done: margin slightly beats max-softmax; 36/77 intents exceed a 5% target that holds on average |
+| M3c Group-wise CRC | done: all 7 topic groups meet the target for +1.5–3 pts escalation; single intents still don't |
 | M4 Serving and evaluation | done: FastAPI service benchmarked; drift breaks the guarantee, recalibration restores it |
 | M5 Write-up with final numbers | done (this README); open items listed under [What's next](#-whats-next) |
 
@@ -250,6 +251,22 @@ Per-intent guarantees are affordable only with far more calibration data: with ~
 intent, CRC's correction term alone is about 5%, so it escalates half of all traffic. A realistic middle
 ground is to group similar intents, or to set a stricter ε for the intents where a mistake is costly.
 
+**A middle ground: one threshold per topic group** ([`reports/m3c_groups.md`](reports/m3c_groups.md)). The 77 intents
+are put into 7 groups by keywords in their names (card, transfer, top-up, cash, exchange, identity, payment), fixed in
+advance. CRC is then calibrated inside each group:
+
+| ε | Calibration | Escalated | Groups over ε (of 7) | Worst group | Intents over ε (of 77) |
+|---|---|---:|---:|---|---:|
+| 5% | one threshold | 5.0% | 3 | transfer 7.6% | 36 |
+| 5% | per group | 6.5% | **0** | card 4.9% | 35 |
+| 5% | per intent | 52.7% | 0 | 1.8% | 0 |
+| 3% | one threshold | 11.3% | 3 | transfer 4.1% | 35 |
+| 3% | per group | 14.5% | **0** | card 2.9% | 31 |
+| 3% | per intent | 100% (too little data: every query escalated) | 0 | 0% | 0 |
+
+Per-group calibration is cheap: 1.5–3 more points of escalation buy a guarantee for every topic group. But it
+does almost nothing for single intents, whose errors are spread unevenly within each group.
+
 ### M4 serving and drift
 **Service** ([`reports/m4_service.md`](reports/m4_service.md)): `uvicorn downshift.service:app`, with the
 gold-trained student, the 1.5B teacher loaded lazily on first escalation, and the threshold from CRC at ε = 3%
@@ -285,7 +302,8 @@ answers are already paid for.
 - **A better confidence score.** Margin beat max-softmax slightly, and a simple learned router did not (M3b). The oracle
   router reaches 95.9% with 8% escalation, so there is headroom, for example a router trained on held-out validation predictions.
 - **Teacher seeds:** the teacher ran once (one seed); student results are 5 seeds each.
-- **Per-intent guarantees without escalating half the traffic** (M3b): group intents, or collect more calibration data.
+- **Per-intent guarantees without escalating half the traffic:** topic groups (M3c) fix group-level but not intent-level
+  error; this needs more calibration data or groups learned from confusion patterns on held-out data.
 
 ## 🧾 Decision log
 | When | Decision | Why |
