@@ -34,6 +34,7 @@ class TeacherConfig:
     lora_r: int = 16
     lora_alpha: int = 32
     lora_dropout: float = 0.05
+    dtype: str = "float32"  # "bfloat16" for the 1.5B model on the 6 GB GPU
     grad_checkpointing: bool = True  # trades ~30% speed for far less activation memory (laptop has ~5 GB free)
     warmup_frac: float = 0.06
     seed: int = 0
@@ -49,7 +50,7 @@ def load_teacher(cfg: TeacherConfig, device: str = "cpu"):
         tok.pad_token = tok.eos_token
     tok.padding_side = "right"
     model = AutoModelForSequenceClassification.from_pretrained(
-        cfg.model_id, num_labels=NUM_LABELS, dtype=torch.float32
+        cfg.model_id, num_labels=NUM_LABELS, dtype=getattr(torch, cfg.dtype)
     )
     model.config.pad_token_id = tok.pad_token_id
     if cfg.grad_checkpointing:
@@ -150,7 +151,7 @@ def train_teacher(
     return tok, model, {"best_epoch": best_epoch, "best_val_acc": best_acc, "steps": step}
 
 
-def load_trained_teacher(adapter_dir, model_id: str = TEACHER_ID, device: str = "cpu"):
+def load_trained_teacher(adapter_dir, model_id: str = TEACHER_ID, device: str = "cpu", dtype: str = "float32"):
     """Base model + a saved LoRA adapter (with its trained classification head), for inference."""
     from peft import PeftModel
 
@@ -158,7 +159,7 @@ def load_trained_teacher(adapter_dir, model_id: str = TEACHER_ID, device: str = 
     if tok.pad_token is None:
         tok.pad_token = tok.eos_token
     tok.padding_side = "right"
-    base = AutoModelForSequenceClassification.from_pretrained(model_id, num_labels=NUM_LABELS, dtype=torch.float32)
+    base = AutoModelForSequenceClassification.from_pretrained(model_id, num_labels=NUM_LABELS, dtype=getattr(torch, dtype))
     base.config.pad_token_id = tok.pad_token_id
     model = PeftModel.from_pretrained(base, str(adapter_dir)).to(device).eval()
     return tok, model
