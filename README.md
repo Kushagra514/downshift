@@ -6,6 +6,7 @@
 
 [![Python](https://img.shields.io/badge/python-3.11%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](pyproject.toml)
 [![PyTorch](https://img.shields.io/badge/PyTorch-distillation-EE4C2C?style=for-the-badge&logo=pytorch&logoColor=white)](src/downshift)
+[![CI](https://img.shields.io/github/actions/workflow/status/Kushagra514/downshift/ci.yml?branch=main&style=for-the-badge&label=tests)](https://github.com/Kushagra514/downshift/actions)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue?style=for-the-badge)](LICENSE)
 
 **[Status](#-status) · [The idea](#-the-idea) · [Scope](#-scope-agreed-2026-12-10) · [Results](#-results) · [Next](#-whats-next) · [Decisions](#-decision-log) · [Reproduce](#-reproduce)**
@@ -32,6 +33,8 @@
 | M3b Confidence scores and per-intent risk | done: margin slightly beats max-softmax; 36/77 intents exceed a 5% target that holds on average |
 | M4 Serving and evaluation | done: FastAPI service benchmarked; drift breaks the guarantee, recalibration restores it |
 | M5 Write-up with final numbers | done (this README); open items listed under [What's next](#-whats-next) |
+
+<p align="center"><img src="docs/cascade.svg" alt="Cascade: the MiniLM student answers when its score clears a CRC-calibrated threshold, otherwise the query goes to the Qwen2.5-1.5B teacher" width="90%"></p>
 
 ## 💡 The idea
 Serving a large model on every request is expensive, but most requests are easy. A **cascade** lets a

@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 300" font-family="Helvetica, Arial, sans-serif" font-size="14">
+  <rect width="860" height="300" rx="12" fill="#ffffff"/>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#475569"/>
+    </marker>
+  </defs>
+  <!-- query -->
+  <rect x="20" y="115" width="120" height="56" rx="10" fill="#f1f5f9" stroke="#94a3b8"/>
+  <text x="80" y="140" text-anchor="middle" fill="#0f172a" font-weight="bold">Query</text>
+  <text x="80" y="159" text-anchor="middle" fill="#475569" font-size="12">"card not arrived"</text>
+  <!-- student -->
+  <rect x="185" y="105" width="170" height="76" rx="10" fill="#e0f2fe" stroke="#0284c7"/>
+  <text x="270" y="133" text-anchor="middle" fill="#0f172a" font-weight="bold">Student</text>
+  <text x="270" y="152" text-anchor="middle" fill="#334155" font-size="12">MiniLM-L6, 22M params</text>
+  <text x="270" y="169" text-anchor="middle" fill="#334155" font-size="12">~7 ms on one CPU thread</text>
+  <!-- decision -->
+  <polygon points="470,90 560,143 470,196 380,143" fill="#fef3c7" stroke="#d97706"/>
+  <text x="470" y="139" text-anchor="middle" fill="#0f172a" font-weight="bold">score ≥ λ ?</text>
+  <text x="470" y="157" text-anchor="middle" fill="#334155" font-size="12">margin / max-prob</text>
+  <!-- answer -->
+  <rect x="640" y="30" width="200" height="64" rx="10" fill="#dcfce7" stroke="#16a34a"/>
+  <text x="740" y="57" text-anchor="middle" fill="#0f172a" font-weight="bold">Student answers</text>
+  <text x="740" y="77" text-anchor="middle" fill="#334155" font-size="12">~81–89% of queries</text>
+  <!-- teacher -->
+  <rect x="640" y="192" width="200" height="76" rx="10" fill="#ede9fe" stroke="#7c3aed"/>
+  <text x="740" y="219" text-anchor="middle" fill="#0f172a" font-weight="bold">Teacher answers</text>
+  <text x="740" y="238" text-anchor="middle" fill="#334155" font-size="12">Qwen2.5-1.5B + LoRA</text>
+  <text x="740" y="255" text-anchor="middle" fill="#334155" font-size="12">~11–19% escalated</text>
+  <!-- arrows -->
+  <line x1="140" y1="143" x2="183" y2="143" stroke="#475569" stroke-width="2" marker-end="url(#a)"/>
+  <line x1="355" y1="143" x2="378" y2="143" stroke="#475569" stroke-width="2" marker-end="url(#a)"/>
+  <polyline points="520,114 600,62 638,62" fill="none" stroke="#16a34a" stroke-width="2" marker-end="url(#a)"/>
+  <text x="572" y="76" fill="#16a34a" font-size="12" font-weight="bold">yes</text>
+  <polyline points="520,172 600,230 638,230" fill="none" stroke="#7c3aed" stroke-width="2" marker-end="url(#a)"/>
+  <text x="575" y="222" fill="#7c3aed" font-size="12" font-weight="bold">no</text>
+  <!-- calibration note -->
+  <text x="470" y="232" text-anchor="middle" fill="#475569" font-size="12">λ set by Conformal Risk Control</text>
+  <text x="470" y="249" text-anchor="middle" fill="#475569" font-size="12">on held-out calibration queries:</text>
+  <text x="470" y="266" text-anchor="middle" fill="#475569" font-size="12">mean error from kept queries ≤ ε</text>
+</svg>
