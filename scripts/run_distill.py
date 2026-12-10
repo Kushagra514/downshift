@@ -1,7 +1,9 @@
 """Milestone 2b: distil the teacher into MiniLM-L6.
 
-Two distillation settings, each with 5 seeds, both against the gold-only student from M1 (B3):
+Two distillation settings and a gold-only control, each with 5 seeds, all trained the same way (on
+the GPU when there is one), so the comparison is like for like:
 
+* gold     kd_weight=0: cross-entropy on gold labels only (same recipe as M1's B3).
 * KD-mix   kd_weight=0.5, T=2: half gold cross-entropy, half KL to the teacher's softened distribution.
 * KD-only  kd_weight=1.0, T=2: teacher soft labels only, no gold labels. This is the realistic setting
            when the student's training queries are unlabelled and the teacher labels them.
@@ -27,18 +29,19 @@ from downshift.student import StudentConfig, predict_proba, train_student
 
 PREDS = ROOT / "results" / "preds"
 REPORT = ROOT / "reports" / "m2_distill.json"
-SETTINGS = {"kd_mix": dict(kd_weight=0.5, temperature=2.0), "kd_only": dict(kd_weight=1.0, temperature=2.0)}
+SETTINGS = {"gold": dict(kd_weight=0.0, temperature=2.0), "kd_mix": dict(kd_weight=0.5, temperature=2.0), "kd_only": dict(kd_weight=1.0, temperature=2.0)}
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--teacher", default="teacher_seed0")
+    ap.add_argument("--teacher", default="teacher15_seed0")
     ap.add_argument("--seeds", type=int, nargs="+", default=[0, 1, 2, 3, 4])
     ap.add_argument("--settings", nargs="+", default=list(SETTINGS))
     ap.add_argument("--epochs", type=int, default=8)
     ap.add_argument("--threads", type=int, default=12)
     args = ap.parse_args()
     torch.set_num_threads(args.threads)
+    device = "cuda" if torch.cuda.is_available() else "cpu"
 
     s = load_splits()
     Xtr, ytr = s.arrays("train")
@@ -60,8 +63,8 @@ def main() -> None:
             # (zero-weighted) CE term is well defined and validation still uses gold for model selection
             y_train = soft.argmax(1) if cfg.kd_weight >= 1.0 else ytr
             t0 = time.time()
-            tok, model, info = train_student(Xtr, y_train, Xva, yva, cfg, soft_targets=soft)
-            p = predict_proba(model, tok, Xte)
+            tok, model, info = train_student(Xtr, y_train, Xva, yva, cfg, soft_targets=soft, device=device)
+            p = predict_proba(model, tok, Xte, device=device)
             if seed == args.seeds[0]:  # keep one checkpoint per setting for the M4 service
                 out = ROOT / "artifacts" / f"student_{name}_seed{seed}"
                 model.save_pretrained(out)
@@ -70,7 +73,7 @@ def main() -> None:
             pred = p.argmax(1)
             correct = (pred == yte).astype(float)
             runs.append({
-                "seed": seed, **info, "train_sec": time.time() - t0, "epochs_log": cfg.log,
+                "seed": seed, "device": device, **info, "train_sec": time.time() - t0, "epochs_log": cfg.log,
                 "test": {"accuracy": M.accuracy(yte, pred), "macro_f1": M.macro_f1(yte, pred), "nll": M.nll(yte, p),
                          "ece": M.ece(yte, p), "aurc": M.aurc(yte, p),
                          "agreement_with_teacher": float(np.mean(pred == teacher_test)),

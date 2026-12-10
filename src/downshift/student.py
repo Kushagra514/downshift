@@ -67,12 +67,12 @@ def load_student(num_labels: int = NUM_LABELS):
 
 
 @torch.no_grad()
-def predict_proba(model, tok, texts: list[str], batch_size: int = 128) -> np.ndarray:
+def predict_proba(model, tok, texts: list[str], batch_size: int = 128, device: str = "cpu") -> np.ndarray:
     model.eval()
     out = []
     for i in range(0, len(texts), batch_size):
-        enc = tok(texts[i : i + batch_size], padding=True, truncation=True, max_length=MAX_LEN, return_tensors="pt")
-        out.append(torch.softmax(model(**enc).logits.float(), dim=-1).numpy())
+        enc = tok(texts[i : i + batch_size], padding=True, truncation=True, max_length=MAX_LEN, return_tensors="pt").to(device)
+        out.append(torch.softmax(model(**enc).logits.float(), dim=-1).cpu().numpy())
     return np.concatenate(out)
 
 
@@ -83,10 +83,12 @@ def train_student(
     val_y: np.ndarray,
     cfg: StudentConfig,
     soft_targets: np.ndarray | None = None,
+    device: str = "cpu",
 ):
     """Train with AdamW + linear warmup/decay; keep the epoch with the best validation accuracy."""
     set_seed(cfg.seed)
     tok, model = load_student()
+    model.to(device)
     n = len(train_texts)
     steps = cfg.epochs * ((n + cfg.batch_size - 1) // cfg.batch_size)
     opt = torch.optim.AdamW(model.parameters(), lr=cfg.lr, weight_decay=cfg.weight_decay)
@@ -94,8 +96,8 @@ def train_student(
     sched = torch.optim.lr_scheduler.LambdaLR(
         opt, lambda s: min((s + 1) / warm, max(0.0, (steps - s) / max(1, steps - warm)))
     )
-    y_t = torch.as_tensor(train_y, dtype=torch.long)
-    soft_t = None if soft_targets is None else torch.as_tensor(soft_targets, dtype=torch.float32)
+    y_t = torch.as_tensor(np.asarray(train_y), dtype=torch.long).to(device)
+    soft_t = None if soft_targets is None else torch.as_tensor(soft_targets, dtype=torch.float32).to(device)
     gen = torch.Generator().manual_seed(cfg.seed)
 
     best_acc, best_state, best_epoch = -1.0, None, -1
@@ -106,7 +108,8 @@ def train_student(
         total = 0.0
         for i in range(0, n, cfg.batch_size):
             idx = perm[i : i + cfg.batch_size]
-            enc = tok([train_texts[j] for j in idx], padding=True, truncation=True, max_length=MAX_LEN, return_tensors="pt")
+            enc = tok([train_texts[j] for j in idx], padding=True, truncation=True, max_length=MAX_LEN, return_tensors="pt").to(device)
+            idx = idx.to(device)
             logits = model(**enc).logits
             loss = F.cross_entropy(logits, y_t[idx])
             if cfg.kd_weight > 0:
@@ -121,7 +124,7 @@ def train_student(
             opt.step()
             sched.step()
             total += loss.item() * len(idx)
-        val_acc = float((predict_proba(model, tok, val_texts).argmax(1) == val_y).mean())
+        val_acc = float((predict_proba(model, tok, val_texts, device=device).argmax(1) == val_y).mean())
         cfg.log.append({"epoch": epoch, "train_loss": total / n, "val_acc": val_acc, "sec": time.time() - t0})
         if val_acc > best_acc:
             best_acc, best_state, best_epoch = val_acc, copy.deepcopy(model.state_dict()), epoch
