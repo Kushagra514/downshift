@@ -51,6 +51,14 @@ BANKING_IDS = {2: "account_blocked", 6: "redeem_rewards", 7: "interest_rate", 12
                103: "application_status", 108: "direct_deposit", 109: "credit_limit_change", 111: "pay_bill",
                127: "order_checks", 132: "apr", 133: "transfer", 137: "international_fees", 143: "min_payment"}
 SETTINGS = ("transfer_kd", "transfer_hard")
+PARA = ROOT / "data" / "processed" / "paraphrases.parquet"
+# --source para (M2d): paraphrases of Banking77 training queries from scripts/paraphrase.py
+SOURCES = {
+    "clinc": {"settings": SETTINGS, "report": "m2c_transfer", "preds": "teacher15_transfer",
+              "title": "M2c distillation on an unlabelled transfer set (CLINC150 banking queries)"},
+    "para": {"settings": ("para_kd", "para_hard"), "report": "m2d_paraphrase", "preds": "teacher15_para",
+             "title": "M2d distillation on paraphrases of Banking77 training queries"},
+}
 
 
 def transfer_texts(exclude: set[str]) -> list[str]:
@@ -74,7 +82,11 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--seeds", type=int, nargs="+", default=[0, 1, 2, 3, 4])
     ap.add_argument("--epochs", type=int, default=8)
+    ap.add_argument("--source", choices=SOURCES, default="clinc")
     args = ap.parse_args()
+    global SETTINGS, REPORT
+    src = SOURCES[args.source]
+    SETTINGS, REPORT = src["settings"], ROOT / "reports" / f"{src['report']}.json"
     device = "cuda" if torch.cuda.is_available() else "cpu"
 
     s = load_splits()
@@ -82,12 +94,14 @@ def main() -> None:
     Xva, yva = s.arrays("val")
     Xte, yte = s.arrays("test")
     exclude = {t.lower().strip() for t in Xtr + Xva + Xte}
-    T = transfer_texts(exclude)
+    T = transfer_texts(exclude) if args.source == "clinc" else pd.read_parquet(PARA)["text"].tolist()
     digest = hashlib.sha256("\n".join(T).encode()).hexdigest()[:16]
     report = json.loads(REPORT.read_text()) if REPORT.exists() else {"settings": {}}
-    report.update({"n_transfer": len(T), "transfer_digest": digest, "clinc_intents": len(BANKING_IDS)})
+    report.update({"n_transfer": len(T), "transfer_digest": digest, "source": args.source, "title": src["title"]})
+    if args.source == "clinc":
+        report["clinc_intents"] = len(BANKING_IDS)
 
-    tp_path = PREDS / "teacher15_transfer.npz"
+    tp_path = PREDS / f"{src['preds']}.npz"
     if not tp_path.exists() or str(np.load(tp_path)["digest"]) != digest:
         from downshift.teacher import load_trained_teacher, predict_proba as t_predict
 
@@ -125,7 +139,7 @@ def main() -> None:
                 continue
             cfg = StudentConfig(epochs=args.epochs, seed=seed)
             t0 = time.time()
-            if name == "transfer_kd":
+            if name.endswith("_kd"):
                 tok, model, info = train_student(texts, y_all, Xva, yva, cfg, soft_targets=soft, device=device, kd_rows=kd_rows)
             else:
                 tok, model, info = train_student(texts, y_all, Xva, yva, cfg, device=device)
@@ -174,9 +188,12 @@ def summarise(report: dict, y: np.ndarray) -> None:
                          "crc_0.02_escalation": float(np.mean(esc)), "crc_0.02_accuracy": float(np.mean(cacc)), "n_seeds": len(ps)}
     report["summary"] = summary
     tt = report["teacher_on_transfer"]
-    L = ["# M2c distillation on an unlabelled transfer set", "",
-         f"Transfer set: {report['n_transfer']:,} CLINC150 queries from {report['clinc_intents']} banking / credit-card intents "
-         "(CLINC labels unused; none overlap Banking77). The Qwen2.5-1.5B teacher labels them with Banking77 intents: "
+    what = (f"{report['n_transfer']:,} CLINC150 queries from {report['clinc_intents']} banking / credit-card intents "
+            "(CLINC labels unused; none overlap Banking77)") if report.get("source", "clinc") == "clinc" else (
+            f"{report['n_transfer']:,} paraphrases of Banking77 training queries (source labels unused; exact matches "
+            "with any Banking77 query removed)")
+    L = [f"# {report.get('title', SOURCES['clinc']['title'])}", "",
+         f"Transfer set: {what}. The Qwen2.5-1.5B teacher labels them with Banking77 intents: "
          f"mean top probability {tt['mean_max_prob']:.2f}, {tt['share_max_prob_over_0.9']:.0%} above 0.9, "
          f"{tt['distinct_predicted_intents']} distinct intents predicted.", "",
          "| Student (MiniLM-L6) | Seeds | Test accuracy | vs gold-only control (95% paired CI) | ECE | AURC | CRC ε=2%: escalated / cascade accuracy |",
@@ -185,7 +202,7 @@ def summarise(report: dict, y: np.ndarray) -> None:
         d = "–" if v["delta_ci95"] is None else f"{v['delta'] * 100:+.2f} pts ({v['delta_ci95'][0] * 100:+.2f} to {v['delta_ci95'][1] * 100:+.2f})"
         L.append(f"| {name} | {v['n_seeds']} | {v['acc_mean']:.4f} ± {v['acc_sd']:.4f} | {d} | {v['ece']:.3f} | {v['aurc']:.4f} | "
                  f"{v['crc_0.02_escalation']:.3f} / {v['crc_0.02_accuracy']:.4f} |")
-    (ROOT / "reports" / "m2c_transfer.md").write_text("\n".join(L) + "\n")
+    REPORT.with_suffix(".md").write_text("\n".join(L) + "\n")
     print("\n".join(L))
 
 
