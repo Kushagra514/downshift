@@ -20,7 +20,8 @@
 | Milestone | State |
 |---|---|
 | M1 Data and baselines | done: see [Results](#-results-so-far) |
-| M2 Teacher fine-tune and distillation | running: the 0.5B teacher is trained, but it was no better than the student (see below), so the 1.5B teacher is training on the GPU |
+| M2 Teacher fine-tune and distillation | done: the 1.5B teacher is +1.4 points over the student; in-sample distillation **lowered** accuracy (see below) |
+| M2b Distillation from a cross-fitted teacher | queued: tests whether out-of-sample soft labels fix it |
 | M3 Conformal cascade | code and tests done; runs after M2 |
 | M4 Serving and evaluation | code and tests done (FastAPI service, drift experiment); runs after M3 |
 | M5 Write-up with final numbers | not started |
@@ -117,12 +118,38 @@ What this says, with paired bootstrap intervals over test queries (B3 averaged o
 
 <p align="center"><img src="docs/m1_risk_coverage.svg" alt="Risk-coverage curves of the M1 baselines" width="70%"></p>
 
-### M2 so far: the first teacher was not good enough
-Qwen2.5-0.5B with LoRA (r = 16, 3 epochs, trained on the GPU) reaches **92.2%** test accuracy (val 93.1%).
-That is no better than the 22M-parameter student (92.3%) and below the frozen-embedding probe (92.8%).
-A teacher that is not more accurate than its student leaves nothing to distil and no reason to
-escalate, so, as the scope allowed once the GPU was available, the teacher is now **Qwen2.5-1.5B**
-(bf16 + LoRA). The 0.5B run stays in the M2 report as a negative result.
+### M2 teacher and distillation
+Full tables: [`reports/m2_distillation.md`](reports/m2_distillation.md).
+
+| Teacher (LoRA r = 16, 3 epochs, GPU) | Test accuracy (95% CI) | ECE | Test / train NLL | GFLOPs per query | Latency, GPU / 1 CPU thread |
+|---|---|---:|---|---:|---|
+| Qwen2.5-0.5B | 92.2% (91.3–93.2) | 0.053 | 0.42 / 0.012 | 9.2 | 23 ms / 181 ms (fp32) |
+| Qwen2.5-1.5B (used from here on) | **93.6%** (92.7–94.5) | 0.042 | 0.36 / 0.007 | 33.5 | 33 ms / 1,429 ms (bf16)* |
+
+The 0.5B teacher was no better than the 22M-parameter student, so it was replaced by the 1.5B model,
+which is +1.4 points above the student. That margin is what a cascade can recover.
+\*bf16 is slow on this CPU (no AMX), and fp32 does not fit in the free RAM, so the 1.5B CPU latency
+overstates its cost. M3 reports FLOPs alongside it.
+
+| MiniLM-L6 student, 5 seeds each, same code and GPU | Test accuracy, mean ± sd | ECE | Agreement with teacher |
+|---|---|---:|---:|
+| gold labels only (control) | **92.1% ± 0.5** | 0.049 | 92.6% |
+| KD-mix: ½ gold CE + ½ KL to teacher (T = 2) | 91.3% ± 0.7 | **0.020** | 91.8% |
+| KD-only: teacher soft labels, no gold | 90.0% ± 1.0 | 0.026 | 90.6% |
+
+**Distillation hurt accuracy here.** Paired bootstrap against the control, over test queries with each
+model's correctness averaged over its 5 seeds:
+- KD-mix: **−0.9 points** (95% CI −1.2 to −0.6).
+- KD-only: **−2.2 points** (−2.6 to −1.7).
+
+It did make the student better calibrated: ECE fell from 0.049 to 0.020, which helps a confidence-based cascade.
+
+The likely reason: the teacher's soft labels on the training queries are *in-sample*. It was fine-tuned on
+exactly those queries and is almost certain on them (train NLL 0.007 vs 0.36 on test), so its "soft"
+labels are nearly one-hot and carry little of the class-similarity information distillation relies on.
+What remains is mostly the teacher's own fitting of label noise. The textbook setting for distillation is
+a large *unlabelled* transfer set, which Banking77 does not have. The next experiment (M2b) tests this
+explanation directly with a cross-fitted teacher (below).
 
 ## 🧾 Decision log
 | When | Decision | Why |
@@ -131,6 +158,7 @@ escalate, so, as the scope allowed once the GPU was available, the teacher is no
 | 2026-12-10 | Teacher batches are grouped by length and the teacher uses gradient checkpointing | CPU memory: only ~5 GB is free with the desktop running; an earlier run without these got the desktop OOM-killed |
 | 2026-12-10 | Student seeds 0–2 of B3 were recovered from saved test predictions | A reboot interrupted the run after their predictions were written; their per-epoch logs are lost |
 | 2026-12-10 | Teacher upgraded from Qwen2.5-0.5B to Qwen2.5-1.5B | The 0.5B teacher was no more accurate than the student, and the GPU driver started working |
+| 2026-12-10 | Added M2b: 2-fold cross-fitted teacher soft labels | In-sample distillation lowered accuracy; held-out soft labels test the most likely explanation |
 | 2026-12-10 | Distillation includes a gold-only control trained in the same run (GPU) | So the KD-vs-gold comparison shares device, code path and seeds; M1's CPU-trained B3 stays as the M1 baseline |
 
 ## 🔁 Reproduce
