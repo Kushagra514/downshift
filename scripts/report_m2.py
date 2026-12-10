@@ -1,6 +1,6 @@
 """Render reports/m2_teacher.json and reports/m2_distill.json as reports/m2_distillation.md.
 
-The distillation gain is tested against the gold-only student (M1's B3) with a paired bootstrap over
+The distillation gain is tested against a gold-only control trained the same way, with a paired bootstrap over
 test queries: for each query, correctness is averaged over the 5 seeds of each model, and the
 difference of those per-query means is resampled 2,000 times.
 """
@@ -40,8 +40,9 @@ def main() -> None:
               "## Students (MiniLM-L6, 5 seeds each)", "",
               "| Student | Test accuracy, mean ± sd | Macro-F1 | NLL | ECE | AURC | Agreement with teacher |", "|---|---|---:|---:|---:|---:|---:|"]
     gm, gs = m1["test_mean"], m1["test_sd"]
-    lines.append(f"| gold labels only (B3) | {gm['accuracy']:.4f} ± {gs['accuracy']:.4f} | {gm['macro_f1']:.4f} | {gm['nll']:.3f} | {gm['ece']:.3f} | {gm['aurc']:.4f} | – |")
-    base = seed_mean_correct("B3_minilm_ft_seed", y)
+    lines.append(f"| gold labels only, trained on CPU (M1 B3) | {gm['accuracy']:.4f} ± {gs['accuracy']:.4f} | {gm['macro_f1']:.4f} | {gm['nll']:.3f} | {gm['ece']:.3f} | {gm['aurc']:.4f} | – |")
+    # the control is the gold-only student trained in the same run (same device and code path)
+    base = seed_mean_correct("S_gold_seed", y)
     diffs = []
     for name, s in d["settings"].items():
         runs = s["runs"]
@@ -49,10 +50,12 @@ def main() -> None:
         sd = np.std([r["test"]["accuracy"] for r in runs], ddof=1) if len(runs) > 1 else 0.0
         lines.append(f"| {name} (kd_weight {s['config']['kd_weight']}, T {s['config']['temperature']}) | {mean('accuracy'):.4f} ± {sd:.4f} | "
                      f"{mean('macro_f1'):.4f} | {mean('nll'):.3f} | {mean('ece'):.3f} | {mean('aurc'):.4f} | {mean('agreement_with_teacher'):.4f} |")
+        if name == "gold":
+            continue
         cur = seed_mean_correct(f"S_{name}_seed", y)
         delta = cur - base
         lo, hi = M.bootstrap_ci(lambda i: delta[i].mean(), len(y), n_boot=2000)
-        diffs.append(f"- **{name} vs gold-only:** {delta.mean():+.4f} accuracy (95% paired bootstrap CI {lo:+.4f} to {hi:+.4f}), {len(runs)} seeds each")
+        diffs.append(f"- **{name} vs gold-only control:** {delta.mean():+.4f} accuracy (95% paired bootstrap CI {lo:+.4f} to {hi:+.4f}), {len(runs)} seeds each")
     lines += ["", "Distillation gain over the gold-only student:", "", *diffs, ""]
     (R / "m2_distillation.md").write_text("\n".join(lines) + "\n")
     print("\n".join(lines))

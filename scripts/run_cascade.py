@@ -74,7 +74,7 @@ def students(prefixes: dict[str, str]) -> dict[str, list[str]]:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--teacher", default="teacher_seed0")
+    ap.add_argument("--teacher", default="teacher15_seed0")
     ap.add_argument("--n-rep", type=int, default=100)
     args = ap.parse_args()
 
@@ -85,13 +85,13 @@ def main() -> None:
 
     m1 = json.loads((REPORTS / "m1_baselines.json").read_text())
     m2t = json.loads((REPORTS / "m2_teacher.json").read_text())
-    teacher_ms = m2t["runs"][args.teacher.replace("teacher_", "")]["latency"]["p50_ms"]
+    teacher_ms = m2t["runs"][args.teacher]["latency"]["p50_ms"]
     minilm_ms = m1["models"]["B3_minilm_ft"]["runs"][0]["latency"]["p50_ms"]
     cost_ms = {"tfidf_lr": m1["models"]["B1_tfidf_lr"]["latency"]["p50_ms"], "minilm_gold": minilm_ms,
-               "minilm_kd_mix": minilm_ms, "minilm_kd_only": minilm_ms}
+               "minilm_gold_ctrl": minilm_ms, "minilm_kd_mix": minilm_ms, "minilm_kd_only": minilm_ms}
 
     groups = {"tfidf_lr": ["B1_tfidf_lr"]}
-    groups.update(students({"minilm_gold": "B3_minilm_ft_seed", "minilm_kd_mix": "S_kd_mix_seed", "minilm_kd_only": "S_kd_only_seed"}))
+    groups.update(students({"minilm_gold": "B3_minilm_ft_seed", "minilm_gold_ctrl": "S_gold_seed", "minilm_kd_mix": "S_kd_mix_seed", "minilm_kd_only": "S_kd_only_seed"}))
 
     report = {"teacher": args.teacher, "teacher_accuracy": float(t_correct.mean()), "teacher_ms": teacher_ms,
               "cost_ms": cost_ms, "n_rep": args.n_rep, "delta": DELTA, "students": {}}

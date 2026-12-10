@@ -84,7 +84,7 @@ def load_cascade(config_path: Path | None = None) -> Cascade:
     model = AutoModelForSequenceClassification.from_pretrained(cfg["student_dir"]).eval()
 
     def teacher_factory() -> ProbaFn:
-        ttok, tm = T.load_trained_teacher(cfg["teacher_adapter"], cfg["teacher_base"])
+        ttok, tm = T.load_trained_teacher(cfg["teacher_adapter"], cfg["teacher_base"], dtype=cfg.get("teacher_dtype", "float32"))
         return lambda texts: T.predict_proba(tm, ttok, texts)
 
     return Cascade(student=lambda texts: S.predict_proba(model, tok, texts), teacher_factory=teacher_factory,
