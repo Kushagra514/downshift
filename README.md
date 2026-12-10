@@ -225,6 +225,8 @@ wrong" (gold labels).
 - **Accuracy matches the teacher at a fraction of the cost.** At ε = 2–3% the cascade's accuracy (93.8%) is
   within the teacher-alone 95% CI (93.6%, 92.7–94.5) while sending only 11–19%
   of queries to it. That is roughly a 5–8x cut in teacher FLOPs.
+- **It holds for every teacher seed.** With the other two 1.5B seeds as the teacher (93.60% and 93.96% alone), the
+  cascade at ε = 2% scores 93.85% and 94.24%: at or above its own teacher each time, still escalating 19%.
 - **Measured CPU latency agrees.** At ε = 2% the mean cost is 278 ms per query vs 1,429 ms always-teacher.
   The teacher's CPU number is in bf16 and inflated (see M2), so trust the FLOP column more.
 
@@ -330,7 +332,6 @@ answers are already paid for.
   test distillation fairly.
 - **A better confidence score.** Margin beat max-softmax slightly, and a simple learned router did not (M3b). The oracle
   router reaches 95.9% with 8% escalation, so there is headroom, for example a router trained on held-out validation predictions.
-- **Cascades over teacher seeds:** the teacher now has 3 seeds (93.73% ± 0.20), but M3–M4 use seed 0 only.
 - **Per-intent guarantees without escalating half the traffic:** topic groups (M3c) fix group-level but not intent-level
   error, and bins learned from validation error (M3d) barely help; this needs more labelled data per intent.
 
