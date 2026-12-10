@@ -170,7 +170,7 @@ wrong" (gold labels).
 
 - **The guarantee held.** CRC's mean realised error was at or below ε for every student and target tried.
 - **Accuracy matches the teacher at a fraction of the cost.** At ε = 2–3% the cascade's accuracy (93.8%) is
-  statistically indistinguishable from the teacher alone (93.6%, 95% CI 92.7–94.5) while sending only 11–19%
+  within the teacher-alone 95% CI (93.6%, 92.7–94.5) while sending only 11–19%
   of queries to it. That is roughly a 5–8x cut in teacher FLOPs.
 - **Measured CPU latency agrees.** At ε = 2% the mean cost is 278 ms per query vs 1,429 ms always-teacher.
   The teacher's CPU number is in bf16 and inflated (see M2), so trust the FLOP column more.
