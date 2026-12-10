@@ -27,6 +27,17 @@ from downshift.labels import LABELS
 
 ROOT = Path(__file__).resolve().parents[2]
 ProbaFn = Callable[[list[str]], np.ndarray]
+SCORES = ("maxprob", "margin")
+
+
+def confidence(p: np.ndarray, score: str = "maxprob") -> float:
+    """Student confidence: top probability, or top-1 minus top-2 probability (M3b: slightly cheaper)."""
+    if score == "maxprob":
+        return float(p.max())
+    if score == "margin":
+        top2 = np.partition(p, -2)[-2:]
+        return float(top2[1] - top2[0])
+    raise ValueError(f"unknown score {score!r}; expected one of {SCORES}")
 
 
 @dataclass
@@ -34,6 +45,7 @@ class Cascade:
     student: ProbaFn
     teacher_factory: Callable[[], ProbaFn]
     threshold: float
+    score: str = "maxprob"
     _teacher: ProbaFn | None = None
     _lock: threading.Lock = field(default_factory=threading.Lock)
     n: int = 0
@@ -49,7 +61,7 @@ class Cascade:
     def classify(self, text: str) -> dict:
         t0 = time.perf_counter()
         p = self.student([text])[0]
-        conf = float(p.max())
+        conf = confidence(p, self.score)
         escalate = conf < self.threshold
         if escalate:
             p = self.teacher()([text])[0]
@@ -67,7 +79,7 @@ class Cascade:
             lat = np.array(self.latencies) if self.latencies else np.zeros(1)
             return {"requests": self.n, "escalated": self.n_escalated,
                     "escalation_rate": self.n_escalated / self.n if self.n else 0.0,
-                    "threshold": self.threshold, "teacher_loaded": self._teacher is not None,
+                    "threshold": self.threshold, "score": self.score, "teacher_loaded": self._teacher is not None,
                     "p50_ms": float(np.median(lat)), "p95_ms": float(np.quantile(lat, 0.95))}
 
 
@@ -88,7 +100,7 @@ def load_cascade(config_path: Path | None = None) -> Cascade:
         return lambda texts: T.predict_proba(tm, ttok, texts)
 
     return Cascade(student=lambda texts: S.predict_proba(model, tok, texts), teacher_factory=teacher_factory,
-                   threshold=float(cfg["threshold"]))
+                   threshold=float(cfg["threshold"]), score=cfg.get("score", "maxprob"))
 
 
 class Query(BaseModel):

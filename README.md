@@ -240,6 +240,8 @@ Full tables: [`reports/m3b_scores.md`](reports/m3b_scores.md) (CRC, gold-label l
 All four meet the target, so the score only changes the cost. **Margin is a small, free improvement**:
 about 1–2 points less escalation at the same error. The learned router did *not* win. It has to spend half
 of each calibration split on fitting, which leaves CRC fewer points, and its error ranking came out worse.
+The service supports either score (`python scripts/calibrate.py --score margin`); on the deployed config
+(teacher-disagreement loss, ε = 3%) margin escalates 9.2% vs 9.3%, so the default stays max-softmax.
 
 **The guarantee is an average over intents, and the average hides a lot.** At ε = 5% (gold MiniLM, max softmax):
 
