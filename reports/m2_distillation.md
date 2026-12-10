@@ -6,6 +6,8 @@
 |---|---|---|---:|---|---:|---:|---:|
 | teacher_seed0 | Qwen/Qwen2.5-0.5B | 0.9224 (0.9133–0.9315) | 0.9223 | 0.416 / 0.012 | 0.053 | 180.6 ms | 0.1 h (cuda) |
 | teacher15_seed0 | Qwen/Qwen2.5-1.5B | 0.9364 (0.9273–0.9448) | 0.9363 | 0.355 / 0.007 | 0.042 | 1428.9 ms | 0.3 h (cuda) |
+| teacher15_seed1 | Qwen/Qwen2.5-1.5B | 0.9360 (0.9273–0.9445) | 0.9361 | 0.356 / 0.008 | 0.042 | 2107.5 ms | 0.2 h (cuda) |
+| teacher15_seed2 | Qwen/Qwen2.5-1.5B | 0.9396 (0.9315–0.9474) | 0.9396 | 0.336 / 0.008 | 0.039 | 1666.4 ms | 0.2 h (cuda) |
 
 Train NLL far below test NLL means the soft labels the student learns from are sharper than the teacher's held-out beliefs (they are in-sample).
 
