@@ -84,8 +84,14 @@ def train_student(
     cfg: StudentConfig,
     soft_targets: np.ndarray | None = None,
     device: str = "cpu",
+    kd_rows: np.ndarray | None = None,
 ):
-    """Train with AdamW + linear warmup/decay; keep the epoch with the best validation accuracy."""
+    """Train with AdamW + linear warmup/decay; keep the epoch with the best validation accuracy.
+
+    kd_rows (bool per training row) switches to per-row losses: rows marked True are trained only on
+    the KL to their soft target (unlabelled transfer queries), the rest only on gold cross-entropy.
+    Each batch's loss is the mean over its rows. cfg.kd_weight is ignored in this mode.
+    """
     set_seed(cfg.seed)
     tok, model = load_student()
     model.to(device)
@@ -98,6 +104,7 @@ def train_student(
     )
     y_t = torch.as_tensor(np.asarray(train_y), dtype=torch.long).to(device)
     soft_t = None if soft_targets is None else torch.as_tensor(soft_targets, dtype=torch.float32).to(device)
+    kd_t = None if kd_rows is None else torch.as_tensor(np.asarray(kd_rows), dtype=torch.bool).to(device)
     gen = torch.Generator().manual_seed(cfg.seed)
 
     best_acc, best_state, best_epoch = -1.0, None, -1
@@ -111,8 +118,15 @@ def train_student(
             enc = tok([train_texts[j] for j in idx], padding=True, truncation=True, max_length=MAX_LEN, return_tensors="pt").to(device)
             idx = idx.to(device)
             logits = model(**enc).logits
-            loss = F.cross_entropy(logits, y_t[idx])
-            if cfg.kd_weight > 0:
+            if kd_t is not None:
+                t = cfg.temperature
+                m = kd_t[idx].float()
+                ce_i = F.cross_entropy(logits, y_t[idx], reduction="none")
+                kd_i = F.kl_div(F.log_softmax(logits / t, dim=-1), _soften(soft_t[idx], t), reduction="none").sum(-1) * (t * t)
+                loss = ((1 - m) * ce_i + m * kd_i).mean()
+            else:
+                loss = F.cross_entropy(logits, y_t[idx])
+            if kd_t is None and cfg.kd_weight > 0:
                 t = cfg.temperature
                 kd = F.kl_div(
                     F.log_softmax(logits / t, dim=-1), _soften(soft_t[idx], t), reduction="batchmean"
