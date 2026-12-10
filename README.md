@@ -8,7 +8,7 @@
 [![PyTorch](https://img.shields.io/badge/PyTorch-distillation-EE4C2C?style=for-the-badge&logo=pytorch&logoColor=white)](src/downshift)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue?style=for-the-badge)](LICENSE)
 
-**[Status](#-status) · [The idea](#-the-idea) · [Scope](#-scope-agreed-2026-12-10) · [Milestones](#-milestones) · [Results](#-results-so-far) · [Reproduce](#-reproduce)**
+**[Status](#-status) · [The idea](#-the-idea) · [Scope](#-scope-agreed-2026-12-10) · [Milestones](#-milestones) · [Results](#-results-so-far) · [Decisions](#-decision-log) · [Reproduce](#-reproduce)**
 
 </div>
 
@@ -20,9 +20,9 @@
 | Milestone | State |
 |---|---|
 | M1 Data and baselines | done: see [Results](#-results-so-far) |
-| M2 Teacher fine-tune and distillation | not started |
-| M3 Conformal cascade | not started |
-| M4 Serving and evaluation | not started |
+| M2 Teacher fine-tune and distillation | running: the 0.5B teacher is trained, but it was no better than the student (see below), so the 1.5B teacher is training on the GPU |
+| M3 Conformal cascade | code and tests done; runs after M2 |
+| M4 Serving and evaluation | code and tests done (FastAPI service, drift experiment); runs after M3 |
 | M5 Write-up with final numbers | not started |
 
 ## 💡 The idea
@@ -77,7 +77,8 @@ compute that saves.
   error definition.
 - Guarantees are marginal (averaged over queries), not per-intent: a rare intent can do worse than ε.
 - Exchangeability is assumed. Under drift the guarantee lapses; M4 checks how fast.
-- Compute is a laptop: an RTX 3050 6 GB when its driver works, otherwise 12 CPU threads.
+- Compute is a laptop: an RTX 3050 6 GB (working since the night of 2026-12-10) and 12 CPU threads. All
+  latencies in the cost metric are measured on one CPU thread at batch size 1, the same for every model.
 
 ## 🗺️ Milestones
 1. **M1 Data and baselines.** Loader with checksums, fixed splits, majority / TF-IDF+LR / frozen MiniLM
@@ -92,14 +93,52 @@ compute that saves.
 5. **M5 Write-up.** Final README with every number and its caveat.
 
 ## 📊 Results so far
-_M1 results are filled in from [`reports/m1_baselines.md`](reports/m1_baselines.md)._
+
+### M1 baselines (Banking77 test, 3,080 queries)
+Full table with NLL, AURC and per-seed numbers: [`reports/m1_baselines.md`](reports/m1_baselines.md).
+
+| Model | Accuracy (95% CI) | Macro-F1 | ECE | Coverage at 2% error* | p50 latency, 1 CPU thread |
+|---|---|---:|---:|---:|---:|
+| B0 majority class | 1.3% | 0.000 | – | – | – |
+| B1 TF-IDF + logistic regression | 91.4% (90.4–92.3) | 0.914 | 0.098 | 0.78 | 2.0 ms |
+| B2 frozen MiniLM embeddings + LR | **92.8%** (91.9–93.7) | 0.928 | 0.076 | **0.84** | 9.9 ms |
+| B3 MiniLM fine-tuned, gold labels (5 seeds) | 92.3% ± 0.2 (sd) | 0.923 | **0.048** | 0.77 | 7.9 ms |
+
+\*Share of test queries a model can keep, most confident first, with at most 2% error on those it keeps.
+This is measured on the test set itself, so it ranks models but guarantees nothing; that is M3's job.
+
+What this says, with paired bootstrap intervals over test queries (B3 averaged over its 5 seeds):
+- **Pretrained sentence embeddings beat n-grams:** B2 − B1 = +1.4 points (95% CI +0.5 to +2.3).
+- **Fine-tuning MiniLM did not beat a linear probe on its frozen embeddings:** B3 − B2 = −0.5 points
+  (−1.2 to +0.3), so there is no significant difference either way. Fine-tuning did roughly halve the calibration
+  error (ECE 0.048 vs 0.076), and calibration matters more than raw accuracy for a confidence-based cascade.
+- Every model is already above 91%, so the cascade is fighting over the last 7–9% of queries, and part
+  of that is label noise.
+
+<p align="center"><img src="docs/m1_risk_coverage.svg" alt="Risk-coverage curves of the M1 baselines" width="70%"></p>
+
+### M2 so far: the first teacher was not good enough
+Qwen2.5-0.5B with LoRA (r = 16, 3 epochs, trained on the GPU) reaches **92.2%** test accuracy (val 93.1%).
+That is no better than the 22M-parameter student (92.3%) and below the frozen-embedding probe (92.8%).
+A teacher that is not more accurate than its student leaves nothing to distil and no reason to
+escalate, so, as the scope allowed once the GPU was available, the teacher is now **Qwen2.5-1.5B**
+(bf16 + LoRA). The 0.5B run stays in the M2 report as a negative result.
+
+## 🧾 Decision log
+| When | Decision | Why |
+|---|---|---|
+| 2026-12-10 | Train rows that duplicate a test query are dropped (6 rows) | Avoid test leakage |
+| 2026-12-10 | Teacher batches are grouped by length and the teacher uses gradient checkpointing | CPU memory: only ~5 GB is free with the desktop running; an earlier run without these got the desktop OOM-killed |
+| 2026-12-10 | Student seeds 0–2 of B3 were recovered from saved test predictions | A reboot interrupted the run after their predictions were written; their per-epoch logs are lost |
+| 2026-12-10 | Teacher upgraded from Qwen2.5-0.5B to Qwen2.5-1.5B | The 0.5B teacher was no more accurate than the student, and the GPU driver started working |
+| 2026-12-10 | Distillation includes a gold-only control trained in the same run (GPU) | So the KD-vs-gold comparison shares device, code path and seeds; M1's CPU-trained B3 stays as the M1 baseline |
 
 ## 🔁 Reproduce
 ```bash
 uv venv .venv && uv pip install -e ".[dev]"
 python scripts/fetch_data.py          # ~390 KB from HuggingFace, checksum-verified
-python scripts/run_baselines.py       # M1: writes reports/m1_baselines.{json,md}
 pytest
+scripts/pipeline.sh                   # everything, resumable: M1 -> teachers -> distillation -> cascade -> drift -> service
 ```
 
 ## 📚 References
