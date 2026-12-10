@@ -22,7 +22,7 @@
 | M1 Data and baselines | done: see [Results](#-results-so-far) |
 | M2 Teacher fine-tune and distillation | done: the 1.5B teacher is +1.4 points over the student; in-sample distillation **lowered** accuracy (see below) |
 | M2b Distillation from a cross-fitted teacher | queued: tests whether out-of-sample soft labels fix it |
-| M3 Conformal cascade | code and tests done; runs after M2 |
+| M3 Conformal cascade | done: matches the teacher's accuracy with 11–19% of queries escalated; CRC held every target (see below) |
 | M4 Serving and evaluation | code and tests done (FastAPI service, drift experiment); runs after M3 |
 | M5 Write-up with final numbers | not started |
 
@@ -150,6 +150,49 @@ labels are nearly one-hot and carry little of the class-similarity information d
 What remains is mostly the teacher's own fitting of label noise. The textbook setting for distillation is
 a large *unlabelled* transfer set, which Banking77 does not have. The next experiment (M2b) tests this
 explanation directly with a cross-fitted teacher (below).
+
+### M3 the conformal cascade
+Full tables (both error definitions, every target, 5–95% bands): [`reports/m3_cascade.md`](reports/m3_cascade.md).
+Teacher = Qwen2.5-1.5B (93.6%). The 3,080 test queries are re-split 100 times into calibration and evaluation
+halves; MiniLM rows pool the 5 seeds (500 splits). The error counted here is "the student answered and was
+wrong" (gold labels).
+
+**Headline (gold-trained MiniLM student, CRC):**
+
+| Target ε | Mean realised error | Escalated to teacher | Cascade accuracy | Teacher FLOPs used |
+|---:|---:|---:|---:|---:|
+| 1% | 0.94% | 32% | 93.9% | 33% |
+| 2% | 1.91% | 19% | 93.8% | 20% |
+| 3% | 2.93% | 11% | 93.8% | 12% |
+| 5% | 4.94% | 5% | 93.3% | 6% |
+| *teacher alone* | – | 100% | 93.6% | 100% |
+| *student alone* | – | 0% | 92.1% | 1% |
+
+- **The guarantee held.** CRC's mean realised error was at or below ε for every student and target tried.
+- **Accuracy matches the teacher at a fraction of the cost.** At ε = 2–3% the cascade's accuracy (93.8%) is
+  statistically indistinguishable from the teacher alone (93.6%, 95% CI 92.7–94.5) while sending only 11–19%
+  of queries to it. That is roughly a 5–8x cut in teacher FLOPs.
+- **Measured CPU latency agrees.** At ε = 2% the mean cost is 278 ms per query vs 1,429 ms always-teacher.
+  The teacher's CPU number is in bf16 and inflated (see M2), so trust the FLOP column more.
+
+**What the comparison methods show:**
+- **A fixed "softmax ≥ 0.9" cut-off is uncontrolled.** Its realised error depends entirely on the model:
+  0.03% for TF-IDF (which then escalates 46% of queries for nothing), 1.1% for the gold MiniLM, and 2.3%
+  for the KD-only student. Nothing ties it to a target.
+- **LTT is the stricter option.** At ε = 2% its mean error is 1.5%, and it escalates ~4 points more than CRC.
+  Its "P(error > ε)" on the 1,540-query evaluation halves is 0.11–0.17 against δ = 0.1. That is not a violation:
+  LTT bounds the *true* risk, and a finite evaluation half adds its own noise.
+- **The finite-sample correction is small here.** A plug-in threshold (calibration error ≤ ε, no
+  correction) lands almost on top of CRC: mean error 1.97–2.01% at ε = 2%. With 1,540 calibration
+  queries, CRC's correction term B/(n+1) is only 0.06 points. It would matter with a few hundred.
+- **Calibration error (ECE) is not what makes a good cascade student; ranking is.** The KD-mix
+  student has the best ECE (0.020) but escalates *more* (25% vs 19% at ε = 2%). Its confidence ranks its
+  own mistakes worse (AURC 0.019 vs 0.014).
+- **An oracle router**, which escalates exactly the student's mistakes, would reach 95.9% with 8% escalation.
+  That gap is what a better confidence score could still win.
+
+<p align="center"><img src="docs/m3_risk_vs_target.svg" alt="Mean realised error vs target for CRC, LTT and plug-in" width="95%"></p>
+<p align="center"><img src="docs/m3_cost_accuracy.svg" alt="Cost vs accuracy as the escalation threshold sweeps" width="70%"></p>
 
 ## 🧾 Decision log
 | When | Decision | Why |
