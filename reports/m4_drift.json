@@ -1,48 +1,48 @@
 {
-  "student": "S_kd_mix_seed0",
+  "student": "S_gold_seed0",
   "teacher": "teacher15_seed0",
   "eps": 0.03,
   "window": 300,
   "betas": {
     "0.0": {
-      "stale_mean_risk": 0.030032467532467532,
-      "recal_mean_risk": 0.028769480519480518,
-      "stale_escalation": 0.14554545454545453,
-      "recal_escalation": 0.1581168831168831,
-      "stale_p95": 0.04220779220779221,
-      "recal_p95": 0.046753246753246755
+      "stale_mean_risk": 0.029795454545454545,
+      "recal_mean_risk": 0.02787337662337662,
+      "stale_escalation": 0.09135714285714286,
+      "recal_escalation": 0.10502272727272728,
+      "stale_p95": 0.04094155844155843,
+      "recal_p95": 0.04678571428571428
     },
     "0.5": {
-      "stale_mean_risk": 0.03473701298701298,
-      "recal_mean_risk": 0.02585714285714286,
-      "stale_escalation": 0.35749025974025966,
-      "recal_escalation": 0.3786428571428571,
-      "stale_p95": 0.07149350649350647,
-      "recal_p95": 0.04350649350649351
+      "stale_mean_risk": 0.03444155844155844,
+      "recal_mean_risk": 0.028594155844155845,
+      "stale_escalation": 0.11609415584415583,
+      "recal_escalation": 0.14868181818181817,
+      "stale_p95": 0.053279220779220766,
+      "recal_p95": 0.046103896103896105
     },
     "1.0": {
-      "stale_mean_risk": 0.046,
-      "recal_mean_risk": 0.006431818181818183,
-      "stale_escalation": 0.8187207792207792,
-      "recal_escalation": 0.8621136363636362,
-      "stale_p95": 0.15194805194805194,
-      "recal_p95": 0.03525974025974019
+      "stale_mean_risk": 0.042334415584415586,
+      "recal_mean_risk": 0.026272727272727274,
+      "stale_escalation": 0.15001948051948052,
+      "recal_escalation": 0.24267532467532468,
+      "stale_p95": 0.07678571428571423,
+      "recal_p95": 0.043019480519480464
     },
     "1.5": {
-      "stale_mean_risk": 0.04619480519480519,
-      "recal_mean_risk": 0.0019188311688311688,
-      "stale_escalation": 0.8980876623376622,
-      "recal_escalation": 0.9444837662337662,
-      "stale_p95": 0.11873376623376604,
-      "recal_p95": 0.0012987012987012987
+      "stale_mean_risk": 0.04752272727272727,
+      "recal_mean_risk": 0.0220487012987013,
+      "stale_escalation": 0.1883733766233766,
+      "recal_escalation": 0.3139772727272727,
+      "stale_p95": 0.09480519480519481,
+      "recal_p95": 0.04743506493506493
     },
     "2.0": {
-      "stale_mean_risk": 0.048649350649350644,
-      "recal_mean_risk": 0.0011428571428571427,
-      "stale_escalation": 0.9036948051948052,
-      "recal_escalation": 0.9515811688311689,
-      "stale_p95": 0.16519480519480512,
-      "recal_p95": 0.0
+      "stale_mean_risk": 0.05539935064935065,
+      "recal_mean_risk": 0.01753246753246753,
+      "stale_escalation": 0.20387012987012987,
+      "recal_escalation": 0.3473961038961039,
+      "stale_p95": 0.09896103896103887,
+      "recal_p95": 0.04100649350649347
     }
   }
 }
