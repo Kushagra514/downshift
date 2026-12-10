@@ -7,7 +7,7 @@ Train 8,997 / validation 1,000 / test 3,080 queries (6 train rows that duplicate
 | B0 majority class | 0.0130 (0.0094–0.0172) | 0.0003 | 4.384 | 0.006 | 0.9828 | 0.00 / 0.00 / 0.00 | – | – |
 | B1 TF-IDF + logistic regression | 0.9136 (0.9039–0.9231) | 0.9138 | 0.403 | 0.098 | 0.0152 | 0.63 / 0.78 / 0.91 | 2.0 ms | 2,765,532 |
 | B2 frozen MiniLM embeddings + LR | 0.9279 (0.9188–0.9367) | 0.9277 | 0.309 | 0.076 | 0.0107 | 0.76 / 0.84 / 0.96 | 9.9 ms | 22,742,861 |
-| B3 MiniLM fine-tuned on gold labels (5 seeds, mean) | 0.9234 ± 0.0023 (sd, 5 seeds) | 0.9234 | 0.334 | 0.048 | 0.0142 | 0.56 / 0.77 / 0.95 | 7.9 ms | 22,742,861 |
+| B3 MiniLM fine-tuned on gold labels (5 seeds, mean) | 0.9234 ± 0.0023 (sd, 5 seeds) | 0.9234 | 0.334 | 0.048 | 0.0142 | 0.56 / 0.77 / 0.95 | 7.4 ms | 22,742,861 |
 
 B3 per seed (test accuracy, best epoch by validation):
 
