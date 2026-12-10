@@ -160,7 +160,7 @@ def render(r: dict) -> None:
              f"Teacher `{r['teacher']}`: test accuracy {r['teacher_accuracy']:.4f}, {r['teacher_ms']:.1f} ms per query "
              f"on one CPU thread ({r['teacher_cpu_dtype']}; bf16 is slow on this CPU, so latency overstates the teacher's cost — "
              f"the FLOPs column, {r['teacher_gflops']:.1f} GFLOPs per teacher query, is the hardware-neutral view) "
-             f"(batch 1, one CPU thread). {r['n_rep']} calibration/evaluation re-splits (50/50) of the 3,080 test "
+             f"at batch 1. {r['n_rep']} calibration/evaluation re-splits (50/50) of the 3,080 test "
              f"queries per student model; MiniLM rows pool all seeds. LTT uses delta = {r['delta']}.", ""]
     for loss, title in (("gold", "Error = student wrong (gold labels)"), ("teacher", "Error = student disagrees with the teacher (no labels needed)")):
         lines += [f"## {title}", "",
