@@ -1,0 +1,48 @@
+{
+  "student": "S_kd_mix_seed0",
+  "teacher": "teacher15_seed0",
+  "eps": 0.03,
+  "window": 300,
+  "betas": {
+    "0.0": {
+      "stale_mean_risk": 0.030032467532467532,
+      "recal_mean_risk": 0.028769480519480518,
+      "stale_escalation": 0.14554545454545453,
+      "recal_escalation": 0.1581168831168831,
+      "stale_p95": 0.04220779220779221,
+      "recal_p95": 0.046753246753246755
+    },
+    "0.5": {
+      "stale_mean_risk": 0.03473701298701298,
+      "recal_mean_risk": 0.02585714285714286,
+      "stale_escalation": 0.35749025974025966,
+      "recal_escalation": 0.3786428571428571,
+      "stale_p95": 0.07149350649350647,
+      "recal_p95": 0.04350649350649351
+    },
+    "1.0": {
+      "stale_mean_risk": 0.046,
+      "recal_mean_risk": 0.006431818181818183,
+      "stale_escalation": 0.8187207792207792,
+      "recal_escalation": 0.8621136363636362,
+      "stale_p95": 0.15194805194805194,
+      "recal_p95": 0.03525974025974019
+    },
+    "1.5": {
+      "stale_mean_risk": 0.04619480519480519,
+      "recal_mean_risk": 0.0019188311688311688,
+      "stale_escalation": 0.8980876623376622,
+      "recal_escalation": 0.9444837662337662,
+      "stale_p95": 0.11873376623376604,
+      "recal_p95": 0.0012987012987012987
+    },
+    "2.0": {
+      "stale_mean_risk": 0.048649350649350644,
+      "recal_mean_risk": 0.0011428571428571427,
+      "stale_escalation": 0.9036948051948052,
+      "recal_escalation": 0.9515811688311689,
+      "stale_p95": 0.16519480519480512,
+      "recal_p95": 0.0
+    }
+  }
+}
