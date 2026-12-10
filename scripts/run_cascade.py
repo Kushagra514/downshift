@@ -93,8 +93,13 @@ def main() -> None:
     groups = {"tfidf_lr": ["B1_tfidf_lr"]}
     groups.update(students({"minilm_gold": "B3_minilm_ft_seed", "minilm_gold_ctrl": "S_gold_seed", "minilm_kd_mix": "S_kd_mix_seed", "minilm_kd_only": "S_kd_only_seed"}))
 
+    # hardware-neutral cost: forward FLOPs per query (TF-IDF+LR is a sparse dot product, ~0 next to a transformer)
+    teacher_gflops = m2t["runs"][args.teacher]["flops_per_query"] / 1e9
+    minilm_gflops = m1["models"]["B3_minilm_ft"]["runs"][0]["flops_per_query"] / 1e9
+    gflops = {k: (0.0 if k == "tfidf_lr" else minilm_gflops) for k in cost_ms}
     report = {"teacher": args.teacher, "teacher_accuracy": float(t_correct.mean()), "teacher_ms": teacher_ms,
-              "cost_ms": cost_ms, "n_rep": args.n_rep, "delta": DELTA, "students": {}}
+              "teacher_cpu_dtype": m2t["runs"][args.teacher]["latency"].get("dtype"),
+              "teacher_gflops": teacher_gflops, "gflops": gflops, "cost_ms": cost_ms, "n_rep": args.n_rep, "delta": DELTA, "students": {}}
     for label, files in groups.items():
         entry = {"files": files, "student_accuracy": [], "agreement": [], "results": {}}
         per_file = []
@@ -121,6 +126,7 @@ def main() -> None:
                         "escalation": float(np.mean([r.escalation for r in rows])),
                         "accuracy": float(np.mean([r.accuracy for r in rows])),
                         "cost_ms": float(np.mean([r.cost for r in rows])),
+                        "flops_share": float((gflops[label] + np.mean([r.escalation for r in rows]) * teacher_gflops) / teacher_gflops),
                         "n": len(rows),
                     }
         # oracle router: escalate exactly the queries the student gets wrong
@@ -152,12 +158,14 @@ def render(r: dict) -> None:
 
     lines = ["# M3 conformal cascade on Banking77", "",
              f"Teacher `{r['teacher']}`: test accuracy {r['teacher_accuracy']:.4f}, {r['teacher_ms']:.1f} ms per query "
+             f"on one CPU thread ({r['teacher_cpu_dtype']}; bf16 is slow on this CPU, so latency overstates the teacher's cost — "
+             f"the FLOPs column, {r['teacher_gflops']:.1f} GFLOPs per teacher query, is the hardware-neutral view) "
              f"(batch 1, one CPU thread). {r['n_rep']} calibration/evaluation re-splits (50/50) of the 3,080 test "
              f"queries per student model; MiniLM rows pool all seeds. LTT uses delta = {r['delta']}.", ""]
     for loss, title in (("gold", "Error = student wrong (gold labels)"), ("teacher", "Error = student disagrees with the teacher (no labels needed)")):
         lines += [f"## {title}", "",
-                  "| Student | Method | Target ε | Mean realised error | 5–95% across splits | P(error > ε) | Escalated | Cascade accuracy | Cost (ms/query) |",
-                  "|---|---|---:|---:|---|---:|---:|---:|---:|"]
+                  "| Student | Method | Target ε | Mean realised error | 5–95% across splits | P(error > ε) | Escalated | Cascade accuracy | Cost (ms/query) | FLOPs vs always-teacher |",
+                  "|---|---|---:|---:|---|---:|---:|---:|---:|---:|"]
         for label, e in r["students"].items():
             for key, v in e["results"].items():
                 l, method, eps = key.split("|")
@@ -166,7 +174,7 @@ def render(r: dict) -> None:
                 tgt = "–" if method == "naive0.9" else eps
                 viol = "–" if method == "naive0.9" else f"{v['violation_rate']:.2f}"
                 lines.append(f"| {label} | {method} | {tgt} | {v['mean_risk']:.4f} | {v['risk_p05']:.4f}–{v['risk_p95']:.4f} | "
-                             f"{viol} | {v['escalation']:.3f} | {v['accuracy']:.4f} | {v['cost_ms']:.1f} |")
+                             f"{viol} | {v['escalation']:.3f} | {v['accuracy']:.4f} | {v['cost_ms']:.1f} | {v['flops_share']:.1%} |")
         lines.append("")
     lines += ["## Reference points", "", "| Student | Student accuracy (mean over seeds) | Agreement with teacher | Oracle router: escalated / accuracy |", "|---|---:|---:|---|"]
     for label, e in r["students"].items():
