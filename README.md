@@ -9,7 +9,7 @@
 [![CI](https://img.shields.io/github/actions/workflow/status/Kushagra514/downshift/ci.yml?branch=main&style=for-the-badge&label=tests)](https://github.com/Kushagra514/downshift/actions)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue?style=for-the-badge)](LICENSE)
 
-**[Status](#-status) · [The idea](#-the-idea) · [Scope](#-scope-agreed-2026-12-10) · [Results](#-results) · [Next](#-whats-next) · [Decisions](#-decision-log) · [Reproduce](#-reproduce)**
+**[The idea](#-the-idea) · [Scope](#-scope) · [Results](#-results) · [Decisions](#-decision-log) · [Reproduce](#-reproduce)**
 
 </div>
 
@@ -22,23 +22,6 @@
 > reported as such: **distillation from the teacher never beat a matched control**, and **the guarantee breaks
 > under label shift** unless the threshold is recalibrated. What did help the student was more in-domain text:
 > LLM paraphrases of the training queries raised it by 0.4–0.7 points and cut escalation from 19% to 14%. Every number below comes from code in this repo.
-
-## 🚦 Status
-| Milestone | State |
-|---|---|
-| M1 Data and baselines | done: see [Results](#-results-so-far) |
-| M2 Teacher fine-tune and distillation | done: the 1.5B teacher is +1.4 points over the student; in-sample distillation **lowered** accuracy (see below) |
-| M2b Distillation from a cross-fitted teacher | done: did not fix it (see below) |
-| M2c Distillation on an unlabelled transfer set | done: no gain (+0.06 pts, CI −0.30 to +0.43); hard teacher labels hurt slightly |
-| M2d Distillation on paraphrases of the training queries | done: +0.73 pts with teacher labels, but source labels alone give +0.40; teacher's extra not significant |
-| M3 Conformal cascade | done: matches the teacher's accuracy with 11–19% of queries escalated; CRC met every target up to simulation noise (see below) |
-| M3b Confidence scores and per-intent risk | done: margin slightly beats max-softmax; 36/77 intents exceed a 5% target that holds on average |
-| M3c Group-wise CRC | done: all 7 topic groups meet the target for +1.5–3 pts escalation; single intents still don't |
-| M3d CRC per validation risk bin | done: no real gain; validation data too thin per intent |
-| M4 Serving and evaluation | done: FastAPI service benchmarked; drift breaks the guarantee, recalibration restores it |
-| M5 Write-up with final numbers | done (this README); open items listed under [What's next](#-whats-next) |
-
-<p align="center"><img src="docs/cascade.svg" alt="Cascade: the MiniLM student answers when its score clears a CRC-calibrated threshold, otherwise the query goes to the Qwen2.5-1.5B teacher" width="90%"></p>
 
 ## 💡 The idea
 Serving a large model on every request is expensive, but most requests are easy. A **cascade** lets a
@@ -57,7 +40,7 @@ the guarantee holds whatever the model is, provided calibration and test queries
 Then it measures what the guarantee costs: how many queries still go to the teacher, and how much
 compute that saves.
 
-## 📐 Scope (agreed 2026-12-10)
+## 📐 Scope
 | Piece | Choice | Why |
 |---|---|---|
 | Task | Intent classification, **Banking77** ([PolyAI/banking77](https://huggingface.co/datasets/PolyAI/banking77), CC-BY-4.0) | 77 fine-grained banking intents, 10,003 train / 3,080 test. Realistic customer-support routing, small enough for a laptop |
@@ -94,18 +77,6 @@ compute that saves.
 - Exchangeability is assumed. Under drift the guarantee lapses; M4 checks how fast.
 - Compute is a laptop: an RTX 3050 6 GB (working since the night of 2026-12-10) and 12 CPU threads. All
   latencies in the cost metric are measured on one CPU thread at batch size 1, the same for every model.
-
-## 🗺️ Milestones
-1. **M1 Data and baselines.** Loader with checksums, fixed splits, majority / TF-IDF+LR / frozen MiniLM
-   embeddings + LR / fine-tuned MiniLM on gold labels; accuracy, macro-F1, NLL, ECE, risk-coverage
-   curves and CPU latency.
-2. **M2 Teacher and distillation.** LoRA fine-tune of Qwen2.5 as the teacher; distil into MiniLM with
-   temperature-scaled KL plus gold cross-entropy; compare against the gold-only student from M1.
-3. **M3 Conformal cascade.** CRC and LTT thresholds, the naive cutoff and an oracle router; coverage and
-   error over 100 re-splits; cost-accuracy frontier.
-4. **M4 Serving and evaluation.** A FastAPI service running the cascade with real latency numbers;
-   a drift experiment showing what happens to the guarantee when the query mix shifts.
-5. **M5 Write-up.** Final README with every number and its caveat.
 
 ## 📊 Results
 
@@ -350,16 +321,6 @@ at the cost of more escalation. A production system can afford this, since the e
 answers are already paid for.
 
 <p align="center"><img src="docs/m4_drift.svg" alt="Realised error under label shift, stale vs recalibrated threshold" width="65%"></p>
-
-## 🧭 What's next
-- **Distillation on real unlabelled traffic.** Paraphrases (M2d) helped, but mostly as augmentation. Unlabelled queries
-  that are *not* rewrites of labelled ones are where the teacher's labels would have to carry the gain.
-- **Cascade with the paraphrase-trained student.** M3–M4 still use the gold-only student; the M2d students escalate
-  about a quarter less at ε = 2%.
-- **A better confidence score.** Margin beat max-softmax slightly, and a simple learned router did not (M3b). The oracle
-  router reaches 95.9% with 8% escalation, so there is headroom, for example a router trained on held-out validation predictions.
-- **Per-intent guarantees without escalating half the traffic:** topic groups (M3c) fix group-level but not intent-level
-  error, and bins learned from validation error (M3d) barely help; this needs more labelled data per intent.
 
 ## 🧾 Decision log
 | When | Decision | Why |
