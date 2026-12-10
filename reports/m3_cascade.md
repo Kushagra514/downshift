@@ -71,6 +71,32 @@ Teacher `teacher15_seed0`: test accuracy 0.9364, 1428.9 ms per query on one CPU 
 | minilm_kd_only | plugin | 0.03 | 0.0299 | 0.0221–0.0396 | 0.46 | 0.213 | 0.9350 | 312.0 | 22.3% |
 | minilm_kd_only | plugin | 0.05 | 0.0502 | 0.0396–0.0617 | 0.47 | 0.114 | 0.9288 | 170.7 | 12.4% |
 | minilm_kd_only | naive0.9 | – | 0.0227 | 0.0182–0.0279 | – | 0.263 | 0.9360 | 382.7 | 27.2% |
+| minilm_kd_mix_xfit | crc | 0.01 | 0.0094 | 0.0045–0.0150 | 0.37 | 0.357 | 0.9383 | 516.9 | 36.6% |
+| minilm_kd_mix_xfit | crc | 0.02 | 0.0191 | 0.0123–0.0266 | 0.43 | 0.240 | 0.9365 | 350.3 | 25.0% |
+| minilm_kd_mix_xfit | crc | 0.03 | 0.0295 | 0.0208–0.0383 | 0.43 | 0.152 | 0.9346 | 225.1 | 16.2% |
+| minilm_kd_mix_xfit | crc | 0.05 | 0.0496 | 0.0383–0.0611 | 0.45 | 0.075 | 0.9299 | 114.7 | 8.5% |
+| minilm_kd_mix_xfit | ltt | 0.01 | 0.0068 | 0.0026–0.0117 | 0.12 | 0.405 | 0.9384 | 585.6 | 41.4% |
+| minilm_kd_mix_xfit | ltt | 0.02 | 0.0152 | 0.0091–0.0214 | 0.12 | 0.277 | 0.9374 | 403.5 | 28.7% |
+| minilm_kd_mix_xfit | ltt | 0.03 | 0.0243 | 0.0162–0.0325 | 0.13 | 0.191 | 0.9356 | 280.8 | 20.1% |
+| minilm_kd_mix_xfit | ltt | 0.05 | 0.0425 | 0.0325–0.0533 | 0.12 | 0.099 | 0.9317 | 148.8 | 10.9% |
+| minilm_kd_mix_xfit | plugin | 0.01 | 0.0100 | 0.0052–0.0162 | 0.47 | 0.345 | 0.9382 | 500.1 | 35.5% |
+| minilm_kd_mix_xfit | plugin | 0.02 | 0.0197 | 0.0123–0.0273 | 0.49 | 0.234 | 0.9364 | 341.8 | 24.4% |
+| minilm_kd_mix_xfit | plugin | 0.03 | 0.0302 | 0.0214–0.0390 | 0.49 | 0.149 | 0.9344 | 219.7 | 15.8% |
+| minilm_kd_mix_xfit | plugin | 0.05 | 0.0502 | 0.0390–0.0617 | 0.48 | 0.073 | 0.9297 | 112.0 | 8.3% |
+| minilm_kd_mix_xfit | naive0.9 | – | 0.0221 | 0.0169–0.0266 | – | 0.209 | 0.9366 | 306.0 | 21.9% |
+| minilm_kd_only_xfit | crc | 0.01 | 0.0097 | 0.0052–0.0156 | 0.43 | 0.447 | 0.9369 | 645.6 | 45.6% |
+| minilm_kd_only_xfit | crc | 0.02 | 0.0193 | 0.0123–0.0273 | 0.43 | 0.308 | 0.9351 | 447.2 | 31.8% |
+| minilm_kd_only_xfit | crc | 0.03 | 0.0297 | 0.0208–0.0396 | 0.46 | 0.228 | 0.9313 | 332.7 | 23.7% |
+| minilm_kd_only_xfit | crc | 0.05 | 0.0498 | 0.0383–0.0610 | 0.49 | 0.124 | 0.9250 | 184.7 | 13.4% |
+| minilm_kd_only_xfit | ltt | 0.01 | 0.0071 | 0.0032–0.0117 | 0.12 | 0.509 | 0.9372 | 734.7 | 51.9% |
+| minilm_kd_only_xfit | ltt | 0.02 | 0.0156 | 0.0097–0.0221 | 0.14 | 0.349 | 0.9362 | 505.5 | 35.8% |
+| minilm_kd_only_xfit | ltt | 0.03 | 0.0244 | 0.0169–0.0325 | 0.12 | 0.265 | 0.9332 | 385.3 | 27.4% |
+| minilm_kd_only_xfit | ltt | 0.05 | 0.0427 | 0.0318–0.0532 | 0.14 | 0.153 | 0.9272 | 225.5 | 16.2% |
+| minilm_kd_only_xfit | plugin | 0.01 | 0.0103 | 0.0058–0.0162 | 0.51 | 0.433 | 0.9369 | 626.5 | 44.3% |
+| minilm_kd_only_xfit | plugin | 0.02 | 0.0200 | 0.0130–0.0279 | 0.49 | 0.302 | 0.9348 | 438.5 | 31.1% |
+| minilm_kd_only_xfit | plugin | 0.03 | 0.0303 | 0.0208–0.0403 | 0.50 | 0.223 | 0.9311 | 326.4 | 23.3% |
+| minilm_kd_only_xfit | plugin | 0.05 | 0.0503 | 0.0383–0.0617 | 0.52 | 0.122 | 0.9248 | 181.8 | 13.2% |
+| minilm_kd_only_xfit | naive0.9 | – | 0.0304 | 0.0253–0.0351 | – | 0.222 | 0.9311 | 324.4 | 23.2% |
 
 ## Error = student disagrees with the teacher (no labels needed)
 
@@ -141,6 +167,32 @@ Teacher `teacher15_seed0`: test accuracy 0.9364, 1428.9 ms per query on one CPU 
 | minilm_kd_only | plugin | 0.03 | 0.0304 | 0.0214–0.0409 | 0.49 | 0.183 | 0.9339 | 268.6 | 19.3% |
 | minilm_kd_only | plugin | 0.05 | 0.0507 | 0.0396–0.0636 | 0.48 | 0.094 | 0.9261 | 142.1 | 10.4% |
 | minilm_kd_only | naive0.9 | – | 0.0191 | 0.0143–0.0247 | – | 0.263 | 0.9360 | 382.7 | 27.2% |
+| minilm_kd_mix_xfit | crc | 0.01 | 0.0098 | 0.0045–0.0162 | 0.43 | 0.295 | 0.9376 | 429.5 | 30.5% |
+| minilm_kd_mix_xfit | crc | 0.02 | 0.0195 | 0.0117–0.0286 | 0.45 | 0.180 | 0.9355 | 264.8 | 19.0% |
+| minilm_kd_mix_xfit | crc | 0.03 | 0.0301 | 0.0208–0.0409 | 0.45 | 0.119 | 0.9332 | 176.8 | 12.8% |
+| minilm_kd_mix_xfit | crc | 0.05 | 0.0500 | 0.0383–0.0623 | 0.47 | 0.056 | 0.9275 | 87.2 | 6.6% |
+| minilm_kd_mix_xfit | ltt | 0.01 | 0.0071 | 0.0026–0.0130 | 0.17 | 0.350 | 0.9381 | 507.2 | 36.0% |
+| minilm_kd_mix_xfit | ltt | 0.02 | 0.0155 | 0.0084–0.0234 | 0.17 | 0.222 | 0.9363 | 324.8 | 23.2% |
+| minilm_kd_mix_xfit | ltt | 0.03 | 0.0248 | 0.0162–0.0338 | 0.15 | 0.143 | 0.9342 | 211.8 | 15.3% |
+| minilm_kd_mix_xfit | ltt | 0.05 | 0.0429 | 0.0318–0.0539 | 0.15 | 0.076 | 0.9301 | 115.3 | 8.5% |
+| minilm_kd_mix_xfit | plugin | 0.01 | 0.0105 | 0.0045–0.0175 | 0.53 | 0.285 | 0.9374 | 415.0 | 29.5% |
+| minilm_kd_mix_xfit | plugin | 0.02 | 0.0201 | 0.0123–0.0292 | 0.49 | 0.175 | 0.9353 | 256.9 | 18.4% |
+| minilm_kd_mix_xfit | plugin | 0.03 | 0.0307 | 0.0214–0.0416 | 0.51 | 0.116 | 0.9330 | 173.2 | 12.6% |
+| minilm_kd_mix_xfit | plugin | 0.05 | 0.0506 | 0.0390–0.0636 | 0.51 | 0.054 | 0.9272 | 84.9 | 6.4% |
+| minilm_kd_mix_xfit | naive0.9 | – | 0.0166 | 0.0117–0.0221 | – | 0.209 | 0.9366 | 306.0 | 21.9% |
+| minilm_kd_only_xfit | crc | 0.01 | 0.0098 | 0.0045–0.0162 | 0.42 | 0.407 | 0.9367 | 588.4 | 41.6% |
+| minilm_kd_only_xfit | crc | 0.02 | 0.0194 | 0.0117–0.0286 | 0.43 | 0.258 | 0.9327 | 376.0 | 26.8% |
+| minilm_kd_only_xfit | crc | 0.03 | 0.0299 | 0.0201–0.0396 | 0.47 | 0.179 | 0.9288 | 263.1 | 18.9% |
+| minilm_kd_only_xfit | crc | 0.05 | 0.0501 | 0.0389–0.0617 | 0.48 | 0.097 | 0.9215 | 146.4 | 10.7% |
+| minilm_kd_only_xfit | ltt | 0.01 | 0.0073 | 0.0032–0.0130 | 0.18 | 0.475 | 0.9371 | 685.9 | 48.5% |
+| minilm_kd_only_xfit | ltt | 0.02 | 0.0155 | 0.0084–0.0234 | 0.16 | 0.301 | 0.9347 | 436.8 | 31.0% |
+| minilm_kd_only_xfit | ltt | 0.03 | 0.0245 | 0.0156–0.0344 | 0.17 | 0.215 | 0.9307 | 314.5 | 22.5% |
+| minilm_kd_only_xfit | ltt | 0.05 | 0.0430 | 0.0318–0.0545 | 0.13 | 0.119 | 0.9246 | 177.5 | 12.9% |
+| minilm_kd_only_xfit | plugin | 0.01 | 0.0105 | 0.0052–0.0175 | 0.53 | 0.390 | 0.9366 | 565.3 | 40.0% |
+| minilm_kd_only_xfit | plugin | 0.02 | 0.0201 | 0.0123–0.0292 | 0.49 | 0.252 | 0.9324 | 367.3 | 26.2% |
+| minilm_kd_only_xfit | plugin | 0.03 | 0.0305 | 0.0208–0.0403 | 0.51 | 0.175 | 0.9286 | 257.7 | 18.5% |
+| minilm_kd_only_xfit | plugin | 0.05 | 0.0508 | 0.0390–0.0630 | 0.52 | 0.095 | 0.9212 | 143.6 | 10.5% |
+| minilm_kd_only_xfit | naive0.9 | – | 0.0233 | 0.0182–0.0279 | – | 0.222 | 0.9311 | 324.4 | 23.2% |
 
 ## Reference points
 
@@ -151,5 +203,7 @@ Teacher `teacher15_seed0`: test accuracy 0.9364, 1428.9 ms per query on one CPU 
 | minilm_gold_ctrl | 0.9213 | 0.9258 | 0.079 / 0.9593 |
 | minilm_kd_mix | 0.9127 | 0.9180 | 0.087 / 0.9584 |
 | minilm_kd_only | 0.8995 | 0.9058 | 0.101 / 0.9574 |
+| minilm_kd_mix_xfit | 0.9135 | 0.9208 | 0.086 / 0.9577 |
+| minilm_kd_only_xfit | 0.8951 | 0.9036 | 0.105 / 0.9559 |
 
 P(error > ε) is measured on a 1,540-query evaluation half, which is itself noisy: even a method whose true error is exactly ε would exceed ε on about half of the splits. CRC promises the *mean* is at most ε; LTT promises the true error exceeds ε with probability at most δ; neither promises anything about one finite evaluation half. The naive cut-off ignores ε entirely.
