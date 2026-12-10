@@ -19,8 +19,9 @@
 > Control at a 2–3% error target, the cascade reaches **93.8%** accuracy, within the teacher-alone 95% CI
 > (93.6%), while escalating only **11–19%** of queries (about 5–8x fewer teacher FLOPs). CRC kept the mean
 > error at its target in every setting, up to simulation noise; a fixed "softmax ≥ 0.9" rule has no target at all. Two results went the other way and are
-> reported as such: **distillation lowered the student's accuracy**, and **the guarantee breaks under label
-> shift** unless the threshold is recalibrated. Every number below comes from code in this repo.
+> reported as such: **distillation from the teacher never beat a matched control**, and **the guarantee breaks
+> under label shift** unless the threshold is recalibrated. What did help the student was more in-domain text:
+> LLM paraphrases of the training queries raised it by 0.4–0.7 points and cut escalation from 19% to 14%. Every number below comes from code in this repo.
 
 ## 🚦 Status
 | Milestone | State |
@@ -29,6 +30,7 @@
 | M2 Teacher fine-tune and distillation | done: the 1.5B teacher is +1.4 points over the student; in-sample distillation **lowered** accuracy (see below) |
 | M2b Distillation from a cross-fitted teacher | done: did not fix it (see below) |
 | M2c Distillation on an unlabelled transfer set | done: no gain (+0.06 pts, CI −0.30 to +0.43); hard teacher labels hurt slightly |
+| M2d Distillation on paraphrases of the training queries | done: +0.73 pts with teacher labels, but source labels alone give +0.40; teacher's extra not significant |
 | M3 Conformal cascade | done: matches the teacher's accuracy with 11–19% of queries escalated; CRC met every target up to simulation noise (see below) |
 | M3b Confidence scores and per-intent risk | done: margin slightly beats max-softmax; 36/77 intents exceed a 5% target that holds on average |
 | M3c Group-wise CRC | done: all 7 topic groups meet the target for +1.5–3 pts escalation; single intents still don't |
@@ -202,6 +204,29 @@ probability is only 0.68 (33% above 0.9). Many of them, such as routing numbers,
 true Banking77 intent, so the teacher spreads probability or picks a near-miss. Soft labels again improved calibration
 (ECE 0.049 → 0.033) but worsened the error ranking (AURC 0.0139 → 0.0192), so the cascade escalated slightly more.
 
+### M2d paraphrases of the training queries: the first gain, mostly from the extra text
+Full table: [`reports/m2d_paraphrase.md`](reports/m2d_paraphrase.md). M2c's transfer set was off-distribution, so
+here [Qwen2.5-1.5B-Instruct](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct) rewrites every Banking77 training
+query once ([`scripts/paraphrase.py`](scripts/paraphrase.py); 8,806 kept after removing exact matches with any Banking77
+query; committed as [`data/processed/paraphrases.parquet`](data/processed/paraphrases.parquet)). No test text is used.
+The teacher is confident on them (mean top probability 0.93, vs 0.68 on CLINC), but agrees with the source query's
+label on only 78%: some paraphrases drift to a neighbouring intent, and the teacher makes some errors.
+
+| Student (MiniLM-L6, 5 seeds each) | Test accuracy | vs gold-only (95% paired CI) | AURC | CRC ε = 2%: escalated / cascade accuracy |
+|---|---|---|---:|---|
+| gold only (control) | 92.13 ± 0.52 | – | 0.0139 | 19.0% / 93.81% |
+| + paraphrases, teacher soft labels | 92.49 ± 0.32 | +0.36 (−0.05 to +0.78) | 0.0124 | 16.2% / 93.92% |
+| + paraphrases, teacher top label | **92.86 ± 0.34** | **+0.73 (+0.35 to +1.14)** | 0.0125 | 13.8% / 94.04% |
+| + paraphrases, *source query's gold label* (no teacher) | 92.53 ± 0.30 | +0.40 (+0.02 to +0.80) | **0.0115** | **13.7% / 94.30%** |
+
+- **More in-domain text helps.** Every paraphrase variant beats the gold-only student, and the cascade needs about
+  a quarter fewer escalations at the same 2% target.
+- **The teacher's labels are not clearly better than the source labels.** Teacher top label minus source label is
+  +0.33 pts (95% paired CI −0.11 to +0.77), and soft labels minus source label is −0.05 (−0.47 to +0.40). For the
+  cascade, the source-labelled student is at least as good. So this is a win for **paraphrase augmentation**, not
+  yet for distillation: the teacher's contribution is at most a few tenths of a point here.
+- **When there are no source labels**, such as real unlabelled traffic, the teacher's top label is the variant that worked.
+
 ### M3 the conformal cascade
 Full tables (both error definitions, every target, 5–95% bands): [`reports/m3_cascade.md`](reports/m3_cascade.md).
 Teacher = Qwen2.5-1.5B (93.6%). The 3,080 test queries are re-split 100 times into calibration and evaluation
@@ -327,9 +352,10 @@ answers are already paid for.
 <p align="center"><img src="docs/m4_drift.svg" alt="Realised error under label shift, stale vs recalibrated threshold" width="65%"></p>
 
 ## 🧭 What's next
-- **An in-distribution transfer set.** M2c's CLINC150 queries were too far from Banking77's intents for the teacher
-  to label confidently. Paraphrases of Banking77 training queries, or unlabelled traffic from the same product, would
-  test distillation fairly.
+- **Distillation on real unlabelled traffic.** Paraphrases (M2d) helped, but mostly as augmentation. Unlabelled queries
+  that are *not* rewrites of labelled ones are where the teacher's labels would have to carry the gain.
+- **Cascade with the paraphrase-trained student.** M3–M4 still use the gold-only student; the M2d students escalate
+  about a quarter less at ε = 2%.
 - **A better confidence score.** Margin beat max-softmax slightly, and a simple learned router did not (M3b). The oracle
   router reaches 95.9% with 8% escalation, so there is headroom, for example a router trained on held-out validation predictions.
 - **Per-intent guarantees without escalating half the traffic:** topic groups (M3c) fix group-level but not intent-level
@@ -344,15 +370,17 @@ answers are already paid for.
 | 2026-12-10 | Teacher upgraded from Qwen2.5-0.5B to Qwen2.5-1.5B | The 0.5B teacher was no more accurate than the student, and the GPU driver started working |
 | 2026-12-10 | Cascade, drift and service use the gold-trained student | Distilled students were less accurate and escalated more at the same target |
 | 2026-12-10 | Added M2b: 2-fold cross-fitted teacher soft labels | In-sample distillation lowered accuracy; held-out soft labels test the most likely explanation |
+| 2026-12-10 | M2d adds a source-label control on the same paraphrases | Separates the value of the teacher's labels from the value of more training text |
 | 2026-12-10 | Distillation includes a gold-only control trained in the same run (GPU) | So the KD-vs-gold comparison shares device, code path and seeds; M1's CPU-trained B3 stays as the M1 baseline |
 
 ## 🔁 Reproduce
 ```bash
 uv venv .venv && uv pip install -e ".[dev,serve]"
-python scripts/fetch_data.py          # ~390 KB from HuggingFace, checksum-verified
+python scripts/fetch_data.py          # Banking77 + CLINC150 (~0.9 MB) from HuggingFace, checksum-verified
 pytest
 scripts/pipeline.sh                   # everything, resumable: M1 -> teachers -> distillation -> cascade -> drift -> service
 scripts/m2b.sh && scripts/m4_gold.sh  # cross-fitted distillation, then drift/service with the gold student
+scripts/m2c.sh && scripts/m2d.sh      # transfer sets: CLINC150 banking queries, then LLM paraphrases (+ Qwen2.5-1.5B-Instruct)
 uvicorn downshift.service:app         # serve the cascade (needs artifacts/ from the runs above)
 ```
 
