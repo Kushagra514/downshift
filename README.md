@@ -32,6 +32,7 @@
 | M3 Conformal cascade | done: matches the teacher's accuracy with 11–19% of queries escalated; CRC met every target up to simulation noise (see below) |
 | M3b Confidence scores and per-intent risk | done: margin slightly beats max-softmax; 36/77 intents exceed a 5% target that holds on average |
 | M3c Group-wise CRC | done: all 7 topic groups meet the target for +1.5–3 pts escalation; single intents still don't |
+| M3d CRC per validation risk bin | done: no real gain; validation data too thin per intent |
 | M4 Serving and evaluation | done: FastAPI service benchmarked; drift breaks the guarantee, recalibration restores it |
 | M5 Write-up with final numbers | done (this README); open items listed under [What's next](#-whats-next) |
 
@@ -267,6 +268,12 @@ advance. CRC is then calibrated inside each group:
 Per-group calibration is cheap: 1.5–3 more points of escalation buy a guarantee for every topic group. But it
 does almost nothing for single intents, whose errors are spread unevenly within each group.
 
+**Learned risk bins don't fix it either** ([`reports/m3d_riskbins.md`](reports/m3d_riskbins.md), seed-0 student only).
+Grouping intents by the student's error rate on the 1,000-query validation split (4 bins, validation error 1.7% to
+12.9%) gives about the same result as one threshold: 31 vs 33 intents over a 5% target, and 27 vs 32 at 3%. With
+about 13 validation queries per intent, those error rates are too noisy to tell which intents are risky.
+Per-intent control here needs more labelled data, not a cleverer grouping.
+
 ### M4 serving and drift
 **Service** ([`reports/m4_service.md`](reports/m4_service.md)): `uvicorn downshift.service:app`, with the
 gold-trained student, the 1.5B teacher loaded lazily on first escalation, and the threshold from CRC at ε = 3%
@@ -303,7 +310,7 @@ answers are already paid for.
   router reaches 95.9% with 8% escalation, so there is headroom, for example a router trained on held-out validation predictions.
 - **Teacher seeds:** the teacher ran once (one seed); student results are 5 seeds each.
 - **Per-intent guarantees without escalating half the traffic:** topic groups (M3c) fix group-level but not intent-level
-  error; this needs more calibration data or groups learned from confusion patterns on held-out data.
+  error, and bins learned from validation error (M3d) barely help; this needs more labelled data per intent.
 
 ## 🧾 Decision log
 | When | Decision | Why |
