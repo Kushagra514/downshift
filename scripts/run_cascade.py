@@ -88,10 +88,12 @@ def main() -> None:
     teacher_ms = m2t["runs"][args.teacher]["latency"]["p50_ms"]
     minilm_ms = m1["models"]["B3_minilm_ft"]["runs"][0]["latency"]["p50_ms"]
     cost_ms = {"tfidf_lr": m1["models"]["B1_tfidf_lr"]["latency"]["p50_ms"], "minilm_gold": minilm_ms,
-               "minilm_gold_ctrl": minilm_ms, "minilm_kd_mix": minilm_ms, "minilm_kd_only": minilm_ms}
+               "minilm_gold_ctrl": minilm_ms, "minilm_kd_mix": minilm_ms, "minilm_kd_only": minilm_ms,
+               "minilm_kd_mix_xfit": minilm_ms, "minilm_kd_only_xfit": minilm_ms}
 
     groups = {"tfidf_lr": ["B1_tfidf_lr"]}
-    groups.update(students({"minilm_gold": "B3_minilm_ft_seed", "minilm_gold_ctrl": "S_gold_seed", "minilm_kd_mix": "S_kd_mix_seed", "minilm_kd_only": "S_kd_only_seed"}))
+    groups.update(students({"minilm_gold": "B3_minilm_ft_seed", "minilm_gold_ctrl": "S_gold_seed", "minilm_kd_mix": "S_kd_mix_seed", "minilm_kd_only": "S_kd_only_seed",
+                            "minilm_kd_mix_xfit": "S_kd_mix_xfit_seed", "minilm_kd_only_xfit": "S_kd_only_xfit_seed"}))
 
     # hardware-neutral cost: forward FLOPs per query (TF-IDF+LR is a sparse dot product, ~0 next to a transformer)
     teacher_gflops = m2t["runs"][args.teacher]["flops_per_query"] / 1e9

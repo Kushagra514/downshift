@@ -38,6 +38,8 @@ def main() -> None:
     ap.add_argument("--seeds", type=int, nargs="+", default=[0, 1, 2, 3, 4])
     ap.add_argument("--settings", nargs="+", default=list(SETTINGS))
     ap.add_argument("--epochs", type=int, default=8)
+    ap.add_argument("--suffix", default="", help="appended to setting names, e.g. _xfit for cross-fitted soft labels")
+    ap.add_argument("--teacher-test", default=None, help="teacher whose test predictions measure agreement (default: --teacher)")
     ap.add_argument("--threads", type=int, default=12)
     args = ap.parse_args()
     torch.set_num_threads(args.threads)
@@ -49,16 +51,19 @@ def main() -> None:
     Xte, yte = s.arrays("test")
     soft = np.load(PREDS / f"{args.teacher}_train.npz")["proba"].astype(np.float32)
     soft /= soft.sum(1, keepdims=True)  # float16 rounding
-    teacher_test = np.load(PREDS / f"{args.teacher}_test.npz")["proba"].astype(np.float32).argmax(1)
+    teacher_test = np.load(PREDS / f"{args.teacher_test or args.teacher}_test.npz")["proba"].astype(np.float32).argmax(1)
 
     report = json.loads(REPORT.read_text()) if REPORT.exists() else {"teacher": args.teacher, "settings": {}}
-    for name in args.settings:
-        runs = report["settings"].setdefault(name, {"config": SETTINGS[name], "runs": []})["runs"]
+    for base_name in args.settings:
+        name = base_name + args.suffix
+        entry = report["settings"].setdefault(name, {"config": SETTINGS[base_name], "runs": []})
+        entry["teacher"] = args.teacher
+        runs = entry["runs"]
         done = {r["seed"] for r in runs}
         for seed in args.seeds:
             if seed in done:
                 continue
-            cfg = StudentConfig(epochs=args.epochs, seed=seed, **SETTINGS[name])
+            cfg = StudentConfig(epochs=args.epochs, seed=seed, **SETTINGS[base_name])
             # in kd_only the gold labels are not used for training; pass teacher argmax so the
             # (zero-weighted) CE term is well defined and validation still uses gold for model selection
             y_train = soft.argmax(1) if cfg.kd_weight >= 1.0 else ytr
