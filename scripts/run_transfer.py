@@ -56,7 +56,7 @@ PARA = ROOT / "data" / "processed" / "paraphrases.parquet"
 SOURCES = {
     "clinc": {"settings": SETTINGS, "report": "m2c_transfer", "preds": "teacher15_transfer",
               "title": "M2c distillation on an unlabelled transfer set (CLINC150 banking queries)"},
-    "para": {"settings": ("para_kd", "para_hard"), "report": "m2d_paraphrase", "preds": "teacher15_para",
+    "para": {"settings": ("para_kd", "para_hard", "para_src"), "report": "m2d_paraphrase", "preds": "teacher15_para",
              "title": "M2d distillation on paraphrases of Banking77 training queries"},
 }
 
@@ -94,7 +94,12 @@ def main() -> None:
     Xva, yva = s.arrays("val")
     Xte, yte = s.arrays("test")
     exclude = {t.lower().strip() for t in Xtr + Xva + Xte}
-    T = transfer_texts(exclude) if args.source == "clinc" else pd.read_parquet(PARA)["text"].tolist()
+    src_idx = None
+    if args.source == "clinc":
+        T = transfer_texts(exclude)
+    else:
+        para = pd.read_parquet(PARA)
+        T, src_idx = para["text"].tolist(), para["source_index"].to_numpy()
     digest = hashlib.sha256("\n".join(T).encode()).hexdigest()[:16]
     report = json.loads(REPORT.read_text()) if REPORT.exists() else {"settings": {}}
     report.update({"n_transfer": len(T), "transfer_digest": digest, "source": args.source, "title": src["title"]})
@@ -117,6 +122,8 @@ def main() -> None:
             torch.cuda.empty_cache()
     tp = np.load(tp_path)["proba"].astype(np.float32)
     tp /= tp.sum(1, keepdims=True)
+    if src_idx is not None:
+        report["teacher_agrees_with_source_label"] = float((tp.argmax(1) == ytr[src_idx]).mean())
     report["teacher_on_transfer"] = {
         "mean_max_prob": float(tp.max(1).mean()),
         "share_max_prob_over_0.9": float((tp.max(1) > 0.9).mean()),
@@ -141,6 +148,9 @@ def main() -> None:
             t0 = time.time()
             if name.endswith("_kd"):
                 tok, model, info = train_student(texts, y_all, Xva, yva, cfg, soft_targets=soft, device=device, kd_rows=kd_rows)
+            elif name.endswith("_src"):  # control: paraphrases with their source query's gold label, no teacher
+                y_src = np.concatenate([ytr, ytr[src_idx]])
+                tok, model, info = train_student(texts, y_src, Xva, yva, cfg, device=device)
             else:
                 tok, model, info = train_student(texts, y_all, Xva, yva, cfg, device=device)
             p = predict_proba(model, tok, Xte, device=device)

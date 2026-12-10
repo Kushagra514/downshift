@@ -8,3 +8,4 @@ artifacts/
 *.safetensors
 *.pt
 logs/
+data/processed/paraphrases_raw.parquet
