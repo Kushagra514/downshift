@@ -1,0 +1,192 @@
+{
+  "runs": {
+    "teacher_seed0": {
+      "model_id": "Qwen/Qwen2.5-0.5B",
+      "device": "cuda",
+      "dtype": "float32",
+      "best_epoch": 2,
+      "best_val_acc": 0.931,
+      "steps": 1689,
+      "train_sec": 518.7391841411591,
+      "epochs_log": [
+        {
+          "epoch": 0,
+          "train_loss": 1.8500770079327038,
+          "val_acc": 0.904,
+          "sec": 171.4322497844696
+        },
+        {
+          "epoch": 1,
+          "train_loss": 0.21552864938425598,
+          "val_acc": 0.929,
+          "sec": 176.29186296463013
+        },
+        {
+          "epoch": 2,
+          "train_loss": 0.04469097885888349,
+          "val_acc": 0.931,
+          "sec": 171.01507139205933
+        }
+      ],
+      "config": {
+        "model_id": "Qwen/Qwen2.5-0.5B",
+        "epochs": 3,
+        "lr": 0.0002,
+        "batch_size": 16,
+        "lora_r": 16,
+        "lora_alpha": 32,
+        "lora_dropout": 0.05,
+        "dtype": "float32",
+        "grad_checkpointing": true,
+        "warmup_frac": 0.06,
+        "seed": 0,
+        "max_steps": null
+      },
+      "train": {
+        "accuracy": 0.9966655551850617,
+        "macro_f1": 0.9968063377493136,
+        "nll": 0.011976581066846848,
+        "ece": 0.0015425942825770362,
+        "aurc": 7.459516528031179e-05
+      },
+      "val": {
+        "accuracy": 0.931,
+        "macro_f1": 0.9285135891947365,
+        "nll": 0.39947307109832764,
+        "ece": 0.05192747801542279,
+        "aurc": 0.0072536009703874525
+      },
+      "test": {
+        "accuracy": 0.9224025974025974,
+        "macro_f1": 0.9222873227512697,
+        "nll": 0.4164026975631714,
+        "ece": 0.05295077229475041,
+        "aurc": 0.011010186857964831,
+        "accuracy_ci95": [
+          0.9133116883116883,
+          0.9315016233766233
+        ],
+        "cov_at_risk_0.01": 0.788961038961039,
+        "cov_at_risk_0.02": 0.8525974025974026,
+        "cov_at_risk_0.05": 0.9487012987012987
+      },
+      "params": 502968960,
+      "flops_per_query": 9245177277.174026,
+      "latency_gpu": {
+        "p50_ms": 22.606738999911613,
+        "p95_ms": 25.402701199755032,
+        "threads": 1,
+        "n": 300
+      },
+      "gpu": "NVIDIA GeForce RTX 3050 6GB Laptop GPU",
+      "latency_cpu": {
+        "p50_ms": 180.6249790001857,
+        "p95_ms": 252.14967539991443,
+        "threads": 1,
+        "n": 200,
+        "dtype": "float32"
+      },
+      "latency": {
+        "p50_ms": 180.6249790001857,
+        "p95_ms": 252.14967539991443,
+        "threads": 1,
+        "n": 200,
+        "dtype": "float32"
+      }
+    },
+    "teacher15_seed0": {
+      "model_id": "Qwen/Qwen2.5-1.5B",
+      "device": "cuda",
+      "dtype": "bfloat16",
+      "best_epoch": 2,
+      "best_val_acc": 0.933,
+      "steps": 1689,
+      "train_sec": 1186.0764944553375,
+      "epochs_log": [
+        {
+          "epoch": 0,
+          "train_loss": 1.50017981679825,
+          "val_acc": 0.911,
+          "sec": 229.54804754257202
+        },
+        {
+          "epoch": 1,
+          "train_loss": 0.1726541403824977,
+          "val_acc": 0.921,
+          "sec": 229.53106260299683
+        },
+        {
+          "epoch": 2,
+          "train_loss": 0.034798434689508474,
+          "val_acc": 0.933,
+          "sec": 230.76983213424683
+        }
+      ],
+      "config": {
+        "model_id": "Qwen/Qwen2.5-1.5B",
+        "epochs": 3,
+        "lr": 0.0002,
+        "batch_size": 16,
+        "lora_r": 16,
+        "lora_alpha": 32,
+        "lora_dropout": 0.05,
+        "dtype": "bfloat16",
+        "grad_checkpointing": true,
+        "warmup_frac": 0.06,
+        "seed": 0,
+        "max_steps": null
+      },
+      "train": {
+        "accuracy": 0.9976658886295432,
+        "macro_f1": 0.9975554596720551,
+        "nll": 0.007150056306272745,
+        "ece": 0.0009705861356505195,
+        "aurc": 1.973113937601923e-05
+      },
+      "val": {
+        "accuracy": 0.933,
+        "macro_f1": 0.9325204149578625,
+        "nll": 0.34283363819122314,
+        "ece": 0.04300532102584838,
+        "aurc": 0.008104526297931708
+      },
+      "test": {
+        "accuracy": 0.9363636363636364,
+        "macro_f1": 0.9363418118225652,
+        "nll": 0.35512179136276245,
+        "ece": 0.041893019275618795,
+        "aurc": 0.008472213103457834,
+        "accuracy_ci95": [
+          0.9272727272727272,
+          0.9448051948051948
+        ],
+        "cov_at_risk_0.01": 0.7607142857142857,
+        "cov_at_risk_0.02": 0.8733766233766234,
+        "cov_at_risk_0.05": 0.975
+      },
+      "params": 1562415616,
+      "flops_per_query": 33495308440.935062,
+      "latency_gpu": {
+        "p50_ms": 32.92760600015754,
+        "p95_ms": 34.652563849977014,
+        "threads": 1,
+        "n": 300
+      },
+      "gpu": "NVIDIA GeForce RTX 3050 6GB Laptop GPU",
+      "latency_cpu": {
+        "p50_ms": 1428.859416000705,
+        "p95_ms": 2875.082827798996,
+        "threads": 1,
+        "n": 200,
+        "dtype": "bfloat16"
+      },
+      "latency": {
+        "p50_ms": 1428.859416000705,
+        "p95_ms": 2875.082827798996,
+        "threads": 1,
+        "n": 200,
+        "dtype": "bfloat16"
+      }
+    }
+  }
+}
