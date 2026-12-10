@@ -28,7 +28,7 @@
 | M1 Data and baselines | done: see [Results](#-results-so-far) |
 | M2 Teacher fine-tune and distillation | done: the 1.5B teacher is +1.4 points over the student; in-sample distillation **lowered** accuracy (see below) |
 | M2b Distillation from a cross-fitted teacher | done: did not fix it (see below) |
-| M2c Distillation on an unlabelled transfer set | queued behind the GPU: 4,645 CLINC150 banking queries labelled by the teacher |
+| M2c Distillation on an unlabelled transfer set | done: no gain (+0.06 pts, CI −0.30 to +0.43); hard teacher labels hurt slightly |
 | M3 Conformal cascade | done: matches the teacher's accuracy with 11–19% of queries escalated; CRC met every target up to simulation noise (see below) |
 | M3b Confidence scores and per-intent risk | done: margin slightly beats max-softmax; 36/77 intents exceed a 5% target that holds on average |
 | M3c Group-wise CRC | done: all 7 topic groups meet the target for +1.5–3 pts escalation; single intents still don't |
@@ -182,6 +182,24 @@ which is *below* the student. So the experiment cannot separate "in-sample label
 labelled dataset of this size, with no unlabelled transfer set, distilling this teacher into MiniLM did
 not improve accuracy. The cascade below therefore uses the **gold-trained** student.
 
+### M2c distillation on an unlabelled transfer set
+Full table: [`reports/m2c_transfer.md`](reports/m2c_transfer.md). M2 and M2b distilled on queries that already had
+gold labels. Distillation should help most when the teacher labels *extra* queries, so here it labels **4,645 queries
+from CLINC150's 31 banking and credit-card intents** ([clinc/clinc_oos](https://huggingface.co/datasets/clinc/clinc_oos),
+CC-BY-3.0; CLINC's own labels unused, exact duplicates of Banking77 queries removed). The student trains on gold
+Banking77 labels plus the teacher's labels for the transfer queries (5 seeds each).
+
+| Student (MiniLM-L6) | Test accuracy | vs gold-only control (95% paired CI) | ECE | AURC | CRC ε = 2%: escalated |
+|---|---|---|---:|---:|---:|
+| gold only (control) | 92.13 ± 0.52 | – | 0.049 | 0.0139 | 19.0% |
+| + transfer, teacher soft labels | 92.19 ± 0.35 | **+0.06** (−0.30 to +0.43) | 0.033 | 0.0192 | 19.8% |
+| + transfer, teacher top label | 91.70 ± 0.28 | −0.43 (−0.82 to −0.03) | 0.048 | 0.0158 | 21.7% |
+
+**Still no gain.** The likely reason is domain mismatch, not distillation itself: on CLINC queries the teacher's mean top
+probability is only 0.68 (33% above 0.9). Many of them, such as routing numbers, credit scores or rewards points, have no
+true Banking77 intent, so the teacher spreads probability or picks a near-miss. Soft labels again improved calibration
+(ECE 0.049 → 0.033) but worsened the error ranking (AURC 0.0139 → 0.0192), so the cascade escalated slightly more.
+
 ### M3 the conformal cascade
 Full tables (both error definitions, every target, 5–95% bands): [`reports/m3_cascade.md`](reports/m3_cascade.md).
 Teacher = Qwen2.5-1.5B (93.6%). The 3,080 test queries are re-split 100 times into calibration and evaluation
@@ -305,9 +323,9 @@ answers are already paid for.
 <p align="center"><img src="docs/m4_drift.svg" alt="Realised error under label shift, stale vs recalibrated threshold" width="65%"></p>
 
 ## 🧭 What's next
-- **A real transfer set for distillation (M2c, running):** 4,645 queries from CLINC150's banking and credit-card
-  intents ([clinc/clinc_oos](https://huggingface.co/datasets/clinc/clinc_oos), CC-BY-3.0, ~530 KB), labelled by the
-  teacher. This is the setting where distillation is expected to help.
+- **An in-distribution transfer set.** M2c's CLINC150 queries were too far from Banking77's intents for the teacher
+  to label confidently. Paraphrases of Banking77 training queries, or unlabelled traffic from the same product, would
+  test distillation fairly.
 - **A better confidence score.** Margin beat max-softmax slightly, and a simple learned router did not (M3b). The oracle
   router reaches 95.9% with 8% escalation, so there is headroom, for example a router trained on held-out validation predictions.
 - **Teacher seeds:** the teacher ran once (one seed); student results are 5 seeds each.

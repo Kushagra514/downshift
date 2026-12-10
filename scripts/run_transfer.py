@@ -146,7 +146,8 @@ def main() -> None:
 
 
 def correct_matrix(prefix: str, y: np.ndarray) -> list[np.ndarray]:
-    return [np.load(f)["proba"].astype(np.float32) for f in sorted(PREDS.glob(f"{prefix}*.npz"))]
+    files = sorted(f for f in PREDS.glob(f"{prefix}*.npz") if f.stem.removeprefix(prefix).isdigit())
+    return [np.load(f)["proba"].astype(np.float32) for f in files]
 
 
 def summarise(report: dict, y: np.ndarray) -> None:
