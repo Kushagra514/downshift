@@ -27,6 +27,7 @@
 | M1 Data and baselines | done: see [Results](#-results-so-far) |
 | M2 Teacher fine-tune and distillation | done: the 1.5B teacher is +1.4 points over the student; in-sample distillation **lowered** accuracy (see below) |
 | M2b Distillation from a cross-fitted teacher | done: did not fix it (see below) |
+| M2c Distillation on an unlabelled transfer set | queued behind the GPU: 4,645 CLINC150 banking queries labelled by the teacher |
 | M3 Conformal cascade | done: matches the teacher's accuracy with 11–19% of queries escalated; CRC met every target up to simulation noise (see below) |
 | M3b Confidence scores and per-intent risk | done: margin slightly beats max-softmax; 36/77 intents exceed a 5% target that holds on average |
 | M4 Serving and evaluation | done: FastAPI service benchmarked; drift breaks the guarantee, recalibration restores it |
@@ -275,8 +276,9 @@ answers are already paid for.
 <p align="center"><img src="docs/m4_drift.svg" alt="Realised error under label shift, stale vs recalibrated threshold" width="65%"></p>
 
 ## 🧭 What's next
-- **A real transfer set for distillation:** unlabelled banking queries, e.g. paraphrases or CLINC150's
-  banking domain, labelled by the teacher. This is the setting where KD is expected to help, and it was not tested here.
+- **A real transfer set for distillation (M2c, running):** 4,645 queries from CLINC150's banking and credit-card
+  intents ([clinc/clinc_oos](https://huggingface.co/datasets/clinc/clinc_oos), CC-BY-3.0, ~530 KB), labelled by the
+  teacher. This is the setting where distillation is expected to help.
 - **A better confidence score.** Margin beat max-softmax slightly, and a simple learned router did not (M3b). The oracle
   router reaches 95.9% with 8% escalation, so there is headroom, for example a router trained on held-out validation predictions.
 - **Teacher seeds:** the teacher ran once (one seed); student results are 5 seeds each.
