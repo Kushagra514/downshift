@@ -8,8 +8,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      # torch is not needed by the unit tests; keep CI light
-      - run: pip install numpy pandas pyarrow scipy scikit-learn fastapi httpx pytest
+      # CPU-only torch for the loss tests; no model weights are downloaded
+      - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install numpy pandas pyarrow scipy scikit-learn fastapi httpx pytest transformers
       - run: python scripts/fetch_data.py
         env:
           PYTHONPATH: src

@@ -119,11 +119,7 @@ def train_student(
             idx = idx.to(device)
             logits = model(**enc).logits
             if kd_t is not None:
-                t = cfg.temperature
-                m = kd_t[idx].float()
-                ce_i = F.cross_entropy(logits, y_t[idx], reduction="none")
-                kd_i = F.kl_div(F.log_softmax(logits / t, dim=-1), _soften(soft_t[idx], t), reduction="none").sum(-1) * (t * t)
-                loss = ((1 - m) * ce_i + m * kd_i).mean()
+                loss = masked_kd_loss(logits, y_t[idx], soft_t[idx], kd_t[idx], cfg.temperature)
             else:
                 loss = F.cross_entropy(logits, y_t[idx])
             if kd_t is None and cfg.kd_weight > 0:
@@ -144,6 +140,14 @@ def train_student(
             best_acc, best_state, best_epoch = val_acc, copy.deepcopy(model.state_dict()), epoch
     model.load_state_dict(best_state)
     return tok, model, {"best_epoch": best_epoch, "best_val_acc": best_acc}
+
+
+def masked_kd_loss(logits: torch.Tensor, y: torch.Tensor, soft: torch.Tensor, kd_mask: torch.Tensor, t: float) -> torch.Tensor:
+    """Per-row loss: T^2 * KL(soften(soft) || softmax(logits / T)) where kd_mask, else gold cross-entropy; batch mean."""
+    m = kd_mask.float()
+    ce = F.cross_entropy(logits, y, reduction="none")
+    kd = F.kl_div(F.log_softmax(logits / t, dim=-1), _soften(soft, t), reduction="none").sum(-1) * (t * t)
+    return ((1 - m) * ce + m * kd).mean()
 
 
 def _soften(proba: torch.Tensor, t: float) -> torch.Tensor:
