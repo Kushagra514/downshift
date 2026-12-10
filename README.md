@@ -8,23 +8,28 @@
 [![PyTorch](https://img.shields.io/badge/PyTorch-distillation-EE4C2C?style=for-the-badge&logo=pytorch&logoColor=white)](src/downshift)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue?style=for-the-badge)](LICENSE)
 
-**[Status](#-status) · [The idea](#-the-idea) · [Scope](#-scope-agreed-2026-12-10) · [Milestones](#-milestones) · [Results](#-results-so-far) · [Decisions](#-decision-log) · [Reproduce](#-reproduce)**
+**[Status](#-status) · [The idea](#-the-idea) · [Scope](#-scope-agreed-2026-12-10) · [Results](#-results) · [Next](#-whats-next) · [Decisions](#-decision-log) · [Reproduce](#-reproduce)**
 
 </div>
 
 > [!NOTE]
-> Work in progress. This README is the project plan; every number below was produced by code in this
-> repo, and anything not yet run says so.
+> **In one paragraph.** A 22M-parameter MiniLM answers Banking77 customer-support queries, and a
+> calibrated threshold sends the ones it might get wrong to a LoRA-tuned Qwen2.5-1.5B. With Conformal Risk
+> Control at a 2–3% error target, the cascade reaches **93.8%** accuracy, within the teacher-alone 95% CI
+> (93.6%), while escalating only **11–19%** of queries (about 5–8x fewer teacher FLOPs). CRC kept the mean
+> error at its target in every setting, up to simulation noise; a fixed "softmax ≥ 0.9" rule has no target at all. Two results went the other way and are
+> reported as such: **distillation lowered the student's accuracy**, and **the guarantee breaks under label
+> shift** unless the threshold is recalibrated. Every number below comes from code in this repo.
 
 ## 🚦 Status
 | Milestone | State |
 |---|---|
 | M1 Data and baselines | done: see [Results](#-results-so-far) |
 | M2 Teacher fine-tune and distillation | done: the 1.5B teacher is +1.4 points over the student; in-sample distillation **lowered** accuracy (see below) |
-| M2b Distillation from a cross-fitted teacher | queued: tests whether out-of-sample soft labels fix it |
-| M3 Conformal cascade | done: matches the teacher's accuracy with 11–19% of queries escalated; CRC held every target (see below) |
-| M4 Serving and evaluation | code and tests done (FastAPI service, drift experiment); runs after M3 |
-| M5 Write-up with final numbers | not started |
+| M2b Distillation from a cross-fitted teacher | done: did not fix it (see below) |
+| M3 Conformal cascade | done: matches the teacher's accuracy with 11–19% of queries escalated; CRC met every target up to simulation noise (see below) |
+| M4 Serving and evaluation | done: FastAPI service benchmarked; drift breaks the guarantee, recalibration restores it |
+| M5 Write-up with final numbers | done (this README); open items listed under [What's next](#-whats-next) |
 
 ## 💡 The idea
 Serving a large model on every request is expensive, but most requests are easy. A **cascade** lets a
@@ -93,7 +98,7 @@ compute that saves.
    a drift experiment showing what happens to the guarantee when the query mix shifts.
 5. **M5 Write-up.** Final README with every number and its caveat.
 
-## 📊 Results so far
+## 📊 Results
 
 ### M1 baselines (Banking77 test, 3,080 queries)
 Full table with NLL, AURC and per-seed numbers: [`reports/m1_baselines.md`](reports/m1_baselines.md).
@@ -151,6 +156,25 @@ What remains is mostly the teacher's own fitting of label noise. The textbook se
 a large *unlabelled* transfer set, which Banking77 does not have. The next experiment (M2b) tests this
 explanation directly with a cross-fitted teacher (below).
 
+### M2b distillation from a cross-fitted teacher: still no gain
+To test the in-sample explanation, the training set was split into two stratified halves. A Qwen2.5-1.5B
+teacher was trained on each half and labelled the *other* half, so every soft label comes from a teacher
+that never saw that query (out-of-fold NLL 0.43 instead of 0.007).
+
+| Student, 5 seeds | Test accuracy | vs gold-only control (95% paired CI) | AURC |
+|---|---|---|---:|
+| KD-mix, in-sample labels (M2) | 91.3% ± 0.7 | −0.9 (−1.2 to −0.6) | 0.019 |
+| KD-mix, cross-fitted labels | 91.4% ± 0.2 | −0.8 (−1.2 to −0.4) | 0.016 |
+| KD-only, cross-fitted labels | 89.5% ± 0.7 | −2.6 (−3.2 to −2.1) | 0.024 |
+
+Cross-fitting made the KD-mix student more stable (sd 0.2 vs 0.7) and its confidence ranking better
+(AURC 0.016 vs 0.019), but it is still below the gold-only student. **This test is confounded, and the
+confound matters:** each fold teacher sees only half the data and scores **91.1%** on the half it labels,
+which is *below* the student. So the experiment cannot separate "in-sample labels are too sharp" from
+"a teacher barely better than its student has nothing to teach". The conclusion that survives: on a fully
+labelled dataset of this size, with no unlabelled transfer set, distilling this teacher into MiniLM did
+not improve accuracy. The cascade below therefore uses the **gold-trained** student.
+
 ### M3 the conformal cascade
 Full tables (both error definitions, every target, 5–95% bands): [`reports/m3_cascade.md`](reports/m3_cascade.md).
 Teacher = Qwen2.5-1.5B (93.6%). The 3,080 test queries are re-split 100 times into calibration and evaluation
@@ -168,7 +192,9 @@ wrong" (gold labels).
 | *teacher alone* | – | 100% | 93.6% | 100% |
 | *student alone* | – | 0% | 92.1% | 1% |
 
-- **The guarantee held.** CRC's mean realised error was at or below ε for every student and target tried.
+- **The guarantee held, up to Monte Carlo noise.** Across every student, target and both error definitions, CRC's
+  mean realised error was at most ε + 0.0002. The worst cell was 5.02% at ε = 5%, and an average over 100
+  re-splits cannot resolve a gap that small.
 - **Accuracy matches the teacher at a fraction of the cost.** At ε = 2–3% the cascade's accuracy (93.8%) is
   within the teacher-alone 95% CI (93.6%, 92.7–94.5) while sending only 11–19%
   of queries to it. That is roughly a 5–8x cut in teacher FLOPs.
@@ -194,6 +220,42 @@ wrong" (gold labels).
 <p align="center"><img src="docs/m3_risk_vs_target.svg" alt="Mean realised error vs target for CRC, LTT and plug-in" width="95%"></p>
 <p align="center"><img src="docs/m3_cost_accuracy.svg" alt="Cost vs accuracy as the escalation threshold sweeps" width="70%"></p>
 
+### M4 serving and drift
+**Service** ([`reports/m4_service.md`](reports/m4_service.md)): `uvicorn downshift.service:app`, with the
+gold-trained student, the 1.5B teacher loaded lazily on first escalation, and the threshold from CRC at ε = 3%
+on the teacher-disagreement loss (no gold labels needed). 600 test queries, one CPU thread, batch 1:
+
+| Escalated | p50 latency | p95 latency | Mean latency | Always-teacher (CPU, bf16) |
+|---:|---:|---:|---:|---:|
+| 9.2% | **7.1 ms** | 1,183 ms | 158 ms | 1,429 ms |
+
+The tail is the teacher: 9% of requests pay ~1.6 s on a CPU. On the GPU the teacher takes 33 ms per query.
+The service's own accuracy (94.5%) is only a sanity check, because its threshold was calibrated on these test queries.
+
+**Drift** ([`reports/m4_drift.md`](reports/m4_drift.md)): the live query mix is tilted towards the intents the
+student finds hard (label shift of strength β), with a target of ε = 3% disagreement with the teacher, over 200 re-splits.
+
+| β (shift) | Calibrated once: mean error | Escalated | Recalibrated on last 300 live queries: mean error | Escalated |
+|---:|---:|---:|---:|---:|
+| 0 | 2.98% | 9% | 2.79% | 11% |
+| 1.0 | **4.23%** | 15% | 2.63% | 24% |
+| 2.0 | **5.54%** | 20% | 1.75% | 35% |
+
+The guarantee is only as good as the exchangeability behind it: under a moderate shift, the once-calibrated
+threshold misses its 3% target by 1.2–2.5 points. Recalibrating on a rolling window labelled *by the teacher* restores it,
+at the cost of more escalation. A production system can afford this, since the escalated queries' teacher
+answers are already paid for.
+
+<p align="center"><img src="docs/m4_drift.svg" alt="Realised error under label shift, stale vs recalibrated threshold" width="65%"></p>
+
+## 🧭 What's next
+- **A real transfer set for distillation:** unlabelled banking queries, e.g. paraphrases or CLINC150's
+  banking domain, labelled by the teacher. This is the setting where KD is expected to help, and it was not tested here.
+- **A better confidence score than max-softmax** (margin, an energy score, or a small learned router).
+  The oracle router reaches 95.9% with 8% escalation, so there is headroom.
+- **Teacher seeds:** the teacher ran once (one seed); student results are 5 seeds each.
+- **Per-intent (conditional) guarantees:** the current guarantee is marginal, so rare intents can do worse than ε.
+
 ## 🧾 Decision log
 | When | Decision | Why |
 |---|---|---|
@@ -201,15 +263,18 @@ wrong" (gold labels).
 | 2026-12-10 | Teacher batches are grouped by length and the teacher uses gradient checkpointing | CPU memory: only ~5 GB is free with the desktop running; an earlier run without these got the desktop OOM-killed |
 | 2026-12-10 | Student seeds 0–2 of B3 were recovered from saved test predictions | A reboot interrupted the run after their predictions were written; their per-epoch logs are lost |
 | 2026-12-10 | Teacher upgraded from Qwen2.5-0.5B to Qwen2.5-1.5B | The 0.5B teacher was no more accurate than the student, and the GPU driver started working |
+| 2026-12-10 | Cascade, drift and service use the gold-trained student | Distilled students were less accurate and escalated more at the same target |
 | 2026-12-10 | Added M2b: 2-fold cross-fitted teacher soft labels | In-sample distillation lowered accuracy; held-out soft labels test the most likely explanation |
 | 2026-12-10 | Distillation includes a gold-only control trained in the same run (GPU) | So the KD-vs-gold comparison shares device, code path and seeds; M1's CPU-trained B3 stays as the M1 baseline |
 
 ## 🔁 Reproduce
 ```bash
-uv venv .venv && uv pip install -e ".[dev]"
+uv venv .venv && uv pip install -e ".[dev,serve]"
 python scripts/fetch_data.py          # ~390 KB from HuggingFace, checksum-verified
 pytest
 scripts/pipeline.sh                   # everything, resumable: M1 -> teachers -> distillation -> cascade -> drift -> service
+scripts/m2b.sh && scripts/m4_gold.sh  # cross-fitted distillation, then drift/service with the gold student
+uvicorn downshift.service:app         # serve the cascade (needs artifacts/ from the runs above)
 ```
 
 ## 📚 References
