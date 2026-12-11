@@ -13,7 +13,7 @@
 
 </div>
 
-**Live demo:** [try the cascade](https://downshift-demo.garaj-car-care.workers.dev): the student runs in your browser (int8 ONNX) and shows when it would escalate; all 3,080 test queries can be browsed ([how](deploy/cloudflare/README.md)).
+**Live demo:** [try the cascade](https://downshift-demo.pages.dev): the student runs in your browser (int8 ONNX) and shows when it would escalate; all 3,080 test queries can be browsed ([how](deploy/cloudflare/README.md)).
 
 > [!NOTE]
 > **In one paragraph.** A 22M-parameter MiniLM answers Banking77 customer-support queries, and a

@@ -1,4 +1,4 @@
-# Static demo on Cloudflare
+# Static demo on Cloudflare Pages
 
 - The served student (`artifacts/cascade.json`) exported to ONNX and quantised to int8, run in the browser with
   transformers.js. The FP32 export matches the saved test probabilities to within 3e-4; the int8 model agrees
@@ -7,5 +7,5 @@
 
 ```bash
 uv run --with onnx --with onnxruntime --with onnxscript python deploy/cloudflare/export_demo.py
-cd deploy/cloudflare && npx wrangler deploy
+npx wrangler pages deploy deploy/cloudflare/public --project-name downshift-demo --branch main
 ```
