@@ -230,7 +230,7 @@ wrong" (gold labels).
 
 **What the comparison methods show:**
 - **A fixed "softmax ≥ 0.9" cut-off is uncontrolled.** Its realised error depends entirely on the model:
-  0.03% for TF-IDF (which then escalates 46% of queries for nothing), 1.1% for the gold MiniLM, and 2.3%
+  0.36% for TF-IDF (which then escalates 46% of queries for nothing), 1.1% for the gold MiniLM, and 2.3%
   for the KD-only student. Nothing ties it to a target.
 - **LTT is the stricter option.** At ε = 2% its mean error is 1.5%, and it escalates ~4 points more than CRC.
   Its "P(error > ε)" on the 1,540-query evaluation halves is 0.11–0.17 against δ = 0.1. That is not a violation:
