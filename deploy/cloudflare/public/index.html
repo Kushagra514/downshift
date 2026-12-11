@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Downshift · calibrated LLM cascade</title>
+<style>
+:root{--bg:#0f1419;--panel:#161d24;--line:#26313b;--ink:#e6edf3;--mute:#8b98a5;--acc:#4ea1ff;--ok:#3fb950;--bad:#f85149;--warn:#f2a33a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+main{max-width:1050px;margin:0 auto;padding:20px 24px 56px}h1{font-size:20px;margin:0 0 4px}h2{font-size:15px;margin:0 0 10px}
+.mute{color:var(--mute)}a{color:var(--acc)}.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px;margin-top:14px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.kpi{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.kpi b{display:block;font-size:22px}.kpi span{color:var(--mute);font-size:12px}
+textarea,input,select{width:100%;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:8px 10px;font:inherit}
+button{background:var(--acc);color:#05121f;border:0;border-radius:6px;padding:8px 16px;font-weight:600;cursor:pointer}button:disabled{opacity:.5;cursor:wait}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.chips{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.chips span{border:1px solid var(--line);border-radius:12px;padding:2px 10px;font-size:12px;cursor:pointer;color:var(--mute)}
+.res{margin-top:12px;padding:12px;border-radius:8px;border:1px solid var(--line);background:var(--bg)}
+.tag{display:inline-block;border-radius:4px;padding:1px 7px;font-size:12px;font-weight:600}.stu{background:#12301c;color:#7ee2a0}.tea{background:#3a2a10;color:#f2c97a}
+.bar{height:8px;background:var(--line);border-radius:4px;position:relative;margin:6px 0 2px}.bar i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:var(--acc)}.bar em{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--warn)}
+table{border-collapse:collapse;width:100%;font-size:13px}th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}th{color:var(--mute);font-weight:500}
+.ok{color:var(--ok)}.bad{color:var(--bad)}.filters{display:grid;grid-template-columns:2fr 1fr;gap:10px;margin-bottom:10px}
+.pager{display:flex;gap:8px;align-items:center;justify-content:flex-end;margin-top:8px}.pager button{background:var(--line);color:var(--ink);padding:4px 10px}
+</style>
+</head>
+<body>
+<main>
+<h1>Downshift · a small model answers, a calibrated test decides when to ask the big one</h1>
+<p class="mute">Banking77 intent classification. Student: a 22M-parameter MiniLM. Teacher: Qwen2.5-1.5B with LoRA.
+A query goes to the teacher when the student's top probability is below a threshold chosen by Conformal Risk Control.
+Code and full results: <a href="https://github.com/Kushagra514/downshift">github.com/Kushagra514/downshift</a>.</p>
+
+<div class="card">
+  <h2>Try it: the student runs in your browser</h2>
+  <p class="mute" style="margin-top:0">The served student, exported to ONNX and quantised to int8 (23 MB, downloaded once). It agrees with the full-precision
+    model on <span id="agree"></span> of test queries. The 1.5B teacher is too large to run here, so an escalated query shows where it would go;
+    for queries copied from the test set the teacher's recorded answer is shown.</p>
+  <textarea id="q" rows="2" placeholder="e.g. my card payment was declined twice at the supermarket"></textarea>
+  <div class="chips" id="ex"></div>
+  <div class="row"><button id="go" disabled>Loading model…</button><span class="mute" id="lat"></span></div>
+  <div id="out"></div>
+</div>
+
+<div class="card">
+  <h2>The cascade on all 3,080 test queries</h2>
+  <div class="kpis" id="kpis"></div>
+  <p class="mute" style="font-size:12px" id="note"></p>
+</div>
+
+<div class="card">
+  <h2>Browse the queries</h2>
+  <div class="filters"><input id="search" placeholder="search text or intent"><select id="filter">
+    <option value="all">all queries</option><option value="esc">escalated to the teacher</option><option value="kept">answered by the student</option>
+    <option value="fixed">escalated, and the teacher fixed it</option><option value="wrong">final answer wrong</option><option value="keptwrong">kept by the student, wrong</option></select></div>
+  <table><thead><tr><th>query</th><th>student (confidence)</th><th>answered by</th><th>final</th><th>true intent</th></tr></thead><tbody id="tb"></tbody></table>
+  <div class="pager"><span class="mute" id="pg"></span><button id="prev">‹</button><button id="next">›</button></div>
+</div>
+</main>
+<script type="module">
+import { AutoTokenizer, AutoModelForSequenceClassification, env } from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1';
+const $=id=>document.getElementById(id);
+const el=(t,txt,cls)=>{const e=document.createElement(t);if(txt!=null)e.textContent=txt;if(cls)e.className=cls;return e};
+const pct=x=>(100*x).toFixed(1)+'%';
+const D=await fetch('data/test.json').then(r=>r.json());
+const S=D.summary,L=D.labels,nice=i=>L[i].replaceAll('_',' ');
+const byText=new Map(D.rows.map(r=>[r[0].trim().toLowerCase(),r]));
+$('agree').textContent=pct(S.export_check.int8_argmax_agreement_vs_saved);
+[['student alone',pct(S.acc_student)],['teacher alone',pct(S.acc_teacher)],['cascade',pct(S.acc_cascade)],['sent to teacher',pct(S.escalation_rate)],['threshold (CRC, ε = '+S.eps+')',S.threshold.toFixed(3)]]
+  .forEach(([k,v])=>{const d=el('div',null,'kpi');d.append(el('b',v),el('span',k));$('kpis').append(d)});
+$('note').textContent='Accuracies here use saved full-precision predictions of the served student and teacher. '+S.note;
+
+// ---- in-browser student ----
+env.allowRemoteModels=false;env.allowLocalModels=true;env.localModelPath=new URL('model/',location.href).href;
+['my card payment was declined twice at the supermarket','How do I locate my card?','why is there an extra fee on my transfer','can I get a virtual card for online shopping','the ATM swallowed my card'].forEach(t=>{const c=el('span',t);c.onclick=()=>{$('q').value=t;run()};$('ex').append(c)});
+let tok,model;
+try{
+  [tok,model]=await Promise.all([AutoTokenizer.from_pretrained('student'),AutoModelForSequenceClassification.from_pretrained('student',{dtype:'q8'})]);
+  $('go').disabled=false;$('go').textContent='Classify';
+}catch(e){$('go').textContent='Model failed to load';$('lat').textContent=String(e)}
+async function run(){
+  const text=$('q').value.trim();if(!text||!model)return;
+  $('go').disabled=true;const t0=performance.now();
+  const enc=await tok(text,{truncation:true,max_length:64});
+  const {logits}=await model(enc);const z=Array.from(logits.data),m=Math.max(...z),e=z.map(v=>Math.exp(v-m)),s=e.reduce((a,b)=>a+b,0),p=e.map(v=>v/s);
+  const top=p.map((v,i)=>[v,i]).sort((a,b)=>b[0]-a[0]).slice(0,3),conf=top[0][0],esc=conf<S.threshold;
+  $('lat').textContent=`${(performance.now()-t0).toFixed(0)} ms in your browser`;$('go').disabled=false;
+  const o=el('div',null,'res');
+  const h=el('div');h.append(el('span',esc?'escalate to teacher':'student answers',esc?'tag tea':'tag stu'),el('span','  '+nice(top[0][1])));o.append(h);
+  const bar=el('div',null,'bar'),fill=el('i'),mk=el('em');fill.style.width=(conf*100)+'%';mk.style.left=(S.threshold*100)+'%';bar.append(fill,mk);o.append(bar);
+  o.append(el('div',`confidence ${conf.toFixed(3)} vs threshold ${S.threshold.toFixed(3)} (orange mark)`,'mute'));
+  o.append(el('div','runner-up: '+top.slice(1).map(([v,i])=>`${nice(i)} ${v.toFixed(3)}`).join(' · '),'mute'));
+  const rec=byText.get(text.toLowerCase());
+  if(rec){const r=el('div',null,'mute');r.style.marginTop='6px';r.textContent=`From the test set: true intent "${nice(rec[1])}"; recorded teacher answer "${nice(rec[4])}"${rec[5]?' (this query was escalated)':''}.`;o.append(r)}
+  else if(esc){const r=el('div','In production this query goes to the Qwen2.5-1.5B teacher (about 33.5 GFLOPs per query, not run in the browser).','mute');r.style.marginTop='6px';o.append(r)}
+  $('out').replaceChildren(o);
+}
+$('go').onclick=run;$('q').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();run()}});
+
+// ---- browser over the test set ----
+let page=0;const PER=25;
+function rows(){
+  const q=$('search').value.trim().toLowerCase(),f=$('filter').value;
+  return D.rows.filter(r=>{const [t,y,s,c,te,esc]=r,fin=esc?te:s;
+    if(q&&!(t.toLowerCase().includes(q)||L[y].includes(q.replaceAll(' ','_'))))return false;
+    return f==='all'||(f==='esc'&&esc)||(f==='kept'&&!esc)||(f==='fixed'&&esc&&s!==y&&te===y)||(f==='wrong'&&fin!==y)||(f==='keptwrong'&&!esc&&s!==y)});
+}
+function draw(){
+  const rs=rows(),n=Math.max(1,Math.ceil(rs.length/PER));page=Math.min(page,n-1);
+  $('tb').replaceChildren(...rs.slice(page*PER,page*PER+PER).map(([t,y,s,c,te,esc])=>{const fin=esc?te:s,tr=el('tr');
+    tr.append(el('td',t),el('td',`${nice(s)} (${c.toFixed(2)})`,s===y?'':'bad'));
+    const who=el('td');who.append(el('span',esc?'teacher':'student',esc?'tag tea':'tag stu'));tr.append(who);
+    tr.append(el('td',nice(fin),fin===y?'ok':'bad'),el('td',nice(y)));return tr}));
+  $('pg').textContent=`${rs.length.toLocaleString()} queries · page ${page+1} of ${n}`;
+}
+$('search').oninput=()=>{page=0;draw()};$('filter').onchange=()=>{page=0;draw()};
+$('prev').onclick=()=>{page=Math.max(0,page-1);draw()};$('next').onclick=()=>{page++;draw()};draw();
+</script>
+</body>
+</html>
